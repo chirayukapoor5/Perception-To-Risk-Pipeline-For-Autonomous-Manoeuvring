@@ -1,131 +1,158 @@
 # KITTI Autonomous Perception & Risk Pipeline
 
-Real-time perception-to-risk pipeline for autonomous driving, built and evaluated on the
-[KITTI](https://www.cvlibs.net/datasets/kitti/) raw dataset. Combines CUDA-accelerated
-monocular depth estimation (MiDaS), YOLOv8 object detection, and SORT multi-object
-tracking to estimate per-object 3D position from camera projection geometry. Adds
-physics-based and Monte Carlo probabilistic trajectory prediction, Time-to-Collision (TTC)
-risk scoring, and a ConvLSTM model trained to forecast future frames for early
-collision-risk heatmaps. Includes classical lane detection (Canny edge detection + Hough
-transform) and a bird's-eye-view planner, with every module integrated into a single live
-autonomous-driving dashboard, debugged end-to-end against real KITTI sequences.
+A computer-vision prototype that turns KITTI driving footage into a multi-stage scene-understanding and risk-visualization pipeline. It combines object detection, multi-object tracking, monocular depth, motion prediction, time-to-collision (TTC) risk estimates, and bird’s-eye-view (BEV) visualizations.
 
-Built as an independent exploration of the full **perception → prediction → risk** stack
-used in autonomous vehicles and robotics — going beyond single-model demos to an
-integrated, debuggable system.
+**The goal:** explore how perception and prediction components can be connected into a debuggable autonomous-driving workflow—not to present a safety-certified self-driving system or a novel model.
 
-## What's in here
+## Project at a glance
 
-| Module | What it does |
+- **Input:** KITTI raw driving sequence images and, for ego-motion experiments, OXTS GPS/IMU data.
+- **Perception:** YOLOv8 object detections, SORT tracking, MiDaS monocular depth, and classical lane detection.
+- **Prediction and risk:** track-based motion estimates, sampled trajectories, and Monte Carlo TTC/collision-risk estimates.
+- **Visualization:** annotated camera frames, risk heatmaps, trajectory overlays, and BEV views; separate experiments also explore future-frame prediction.
+- **Implementation:** Python, PyTorch, OpenCV, NumPy, Ultralytics YOLO, and Matplotlib.
+
+## What I built
+
+1. **Connected perception modules into a pipeline.** Detection and tracking provide object locations over time; depth and KITTI camera geometry support approximate 3D estimates; motion history feeds trajectory and risk visualization.
+2. **Added uncertainty-aware risk experiments.** Monte Carlo sampling is used to explore how uncertain object motion affects TTC and collision-risk estimates, rather than relying only on one predicted path.
+3. **Built visual debugging tools.** Camera-view overlays and BEV visualizations make detections, tracks, predicted motion, and risk regions easier to inspect together.
+4. **Explored temporal prediction.** A ConvLSTM training/inference path and standalone future-frame prediction experiments investigate whether predicted scene frames can complement object-level estimates.
+5. **Evaluated and iterated on real driving sequences.** The repository includes scripts and saved visual outputs for inspecting tracking, TTC, trajectory, and future-frame experiments.
+
+These are project-level implementation contributions; model architectures and third-party components are credited below. No quantitative benchmark claims are made here because comparable metric results are not currently documented.
+
+## Example outputs
+
+The images below are repository examples, not benchmark comparisons:
+
+| Detection and tracking | Predicted trajectories / risk |
 |---|---|
-| `depth_module.py` | CUDA-accelerated monocular depth estimation (MiDaS, via `torch.hub`) |
-| `camera_model.py` | Pixel → 3D camera-frame projection using KITTI camera intrinsics |
-| `bbox_3d_estimator.py` | Approximate 3D bounding boxes from 2D detections + depth |
-| `sort.py` | Multi-object tracking (SORT — vendored, see [Credits](#credits)) |
-| `trajectory_predictor.py` | Physics-based (constant-velocity) trajectory prediction |
-| `probabilistic_predictor.py` | Monte Carlo sampled future trajectories |
-| `ttc_montecarlo.py` | Time-to-Collision risk scoring via Monte Carlo sampling |
-| `convlstm_predict_trained.py`, `train_convlstm.py` | ConvLSTM future-frame prediction (trained on KITTI sequences) |
-| `lane_detector.py` | Classical lane detection (Canny + Hough transform) |
-| `bev_visualizer.py` | Bird's-eye-view scene visualization |
-| `final_autonomous_dashboard.py` | Integrates every module above into one live dashboard |
-| `demo/` | Standalone scripts demonstrating individual modules |
-| `heatmap/` | Video-level risk heatmap generation |
+| ![Detection and tracking example](detection_tracking_result.png) | ![Collision-risk zones example](future_collision_zones.png) |
 
-## Setup
+| BEV planning visualization | Future-frame prediction example |
+|---|---|
+| ![BEV planner output](bev_planner_output.png) | ![Predicted future frame](predicted_next_frame.png) |
+
+More saved visualizations are available in the repository, including `risk_heatmap_overlay.png`, `future_safe_path.png`, and `ttc_risk_graph.png`.
+
+## Pipeline overview
+
+```text
+KITTI frames (+ optional OXTS)
+          │
+          ├── YOLOv8 detections ── SORT tracks ── motion history / trajectories
+          ├── MiDaS depth ──────── camera geometry ── approximate 3D positions
+          ├── lane detection
+          └── ConvLSTM / future-frame experiments
+                                  │
+                     TTC and collision-risk estimates
+                                  │
+                 camera overlays, risk maps, and BEV views
+```
+
+This describes the project’s components; individual scripts are experiments and do not all share one identical execution path.
+
+## Repository guide
+
+| File or directory | Purpose |
+|---|---|
+| `kitti_yolo_video.py` | Integrated KITTI sequence loop combining detection, tracking, depth, motion, TTC risk, lane detection, and BEV/future-scene visualization. |
+| `final_autonomous_dashboard.py` | Dashboard experiment with object detection, tracking, trajectory/risk panels, and ConvLSTM future-frame inference. |
+| `kitti_ttc.py` | Detection/tracking and physics-inspired TTC risk-field video experiment; can save an annotated video. |
+| `depth_module.py`, `camera_model.py`, `bbox_3d_estimator.py` | Monocular depth and camera-geometry utilities for approximate 3D object estimates. |
+| `sort.py`, `trajectory_predictor.py`, `probabilistic_predictor.py` | Object tracking and motion/trajectory prediction utilities. |
+| `ttc_montecarlo.py`, `collision_predictor.py` | TTC sampling and collision-risk utilities. |
+| `lane_detector.py`, `bev_visualizer.py` | Lane detection and BEV visualization. |
+| `train_convlstm.py`, `convlstm_predict_trained.py` | ConvLSTM training and inference code. |
+| `evaluation_metrics.py`, `kitti_metrics.py` | Evaluation and plotting utilities. Check each script’s inputs and metric definitions before interpreting its output. |
+| `demo/` | Smaller demonstrations of dashboard, detection/tracking, BEV, risk, and prediction components. |
+| `config.py` | Shared KITTI input paths and model/output locations. |
+
+## Run the project
+
+### 1. Set up Python dependencies
+
+Use Python 3.10 or newer as a starting point. Install a PyTorch build compatible with your operating system and hardware from the [official PyTorch instructions](https://pytorch.org/get-started/locally/), then install the project requirements:
 
 ```bash
-git clone https://github.com/King-Chirayu-2002/kitti-autonomous-perception-risk.git
-cd kitti-autonomous-perception-risk
+git clone https://github.com/chirayukapoor5/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring.git
+cd Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring
+python -m venv .venv
+# macOS/Linux
+source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-CUDA is used automatically if available; the pipeline falls back to CPU otherwise
-(slower, but functional). MiDaS weights are downloaded automatically on first run via
-`torch.hub`.
+CUDA acceleration is used by supported components when a compatible PyTorch/CUDA setup is available; CPU execution may be slower. MiDaS weights are fetched through `torch.hub` on first use and therefore require internet access. Some standalone experiments may have additional model or repository requirements.
 
-### Getting KITTI data
+### 2. Download KITTI data and configure paths
 
-This project uses the KITTI raw sequence `2011_09_26_drive_0005_sync`. Download it from
-the [KITTI raw data page](https://www.cvlibs.net/datasets/kitti/raw_data.php) and point
-the pipeline at it via environment variables (see `config.py`):
+Download the KITTI raw data sequence `2011_09_26_drive_0005_sync` from the [KITTI raw data page](https://www.cvlibs.net/datasets/kitti/raw_data.php). Configure paths to its left-camera frames (`image_02/data`) and OXTS files (`oxts/data`).
+
+macOS/Linux:
 
 ```bash
-export KITTI_FRAMES_DIR=/path/to/2011_09_26_drive_0005_sync/2011_09_26/2011_09_26_drive_0005_sync/image_02/data
-export KITTI_OXTS_DIR=/path/to/2011_09_26_drive_0005_sync/2011_09_26/2011_09_26_drive_0005_sync/oxts/data
+export KITTI_FRAMES_DIR="/path/to/2011_09_26_drive_0005_sync/2011_09_26/2011_09_26_drive_0005_sync/image_02/data"
+export KITTI_OXTS_DIR="/path/to/2011_09_26_drive_0005_sync/2011_09_26/2011_09_26_drive_0005_sync/oxts/data"
 ```
 
-On Windows (PowerShell):
+Windows PowerShell:
 
 ```powershell
 $env:KITTI_FRAMES_DIR="C:\path\to\image_02\data"
 $env:KITTI_OXTS_DIR="C:\path\to\oxts\data"
 ```
 
-If you don't set these, `config.py` defaults to `./data/2011_09_26_drive_0005_sync/...` —
-just place the downloaded sequence there instead.
+Alternatively, place the sequence in the default location described in `config.py`. The `yolov8n.pt` and `convlstm_kitti.pth` checkpoints are included in the repository. Scripts may download other model weights on first use.
 
-### Running it
+### 3. Run an example
 
 ```bash
-# Full integrated dashboard
+# Integrated perception / risk / BEV experiment
+python kitti_yolo_video.py
+
+# ConvLSTM dashboard experiment
 python final_autonomous_dashboard.py
 
-# Individual module demos
+# TTC risk-field video experiment
+python kitti_ttc.py
+
+# Smaller examples
 python demo/detection_tracking_demo.py
 python demo/bev_planner_demo.py
 python demo/risk_heatmap_demo.py
 ```
 
-## Optional: future-frame prediction baselines (SimVP / OpenSTL)
+These scripts open OpenCV windows; press **q** to quit. The full sequence scripts currently process up to 300 frames. `kitti_ttc.py` writes `kitti_physics_TTC_dual.mp4` in the working directory when video saving is enabled. Some demos may use their own configuration or expect specific input files, so check the script before running it.
 
-Some future-frame prediction experiments (`simvp_inference_simple.py`,
-`diffusion_future_prediction.py`) build on two external research codebases that are
-**not vendored in this repo**:
+## Future-frame prediction experiments
 
-- [SimVP](https://github.com/gaozhangyang/SimVP-Simpler-yet-Better-Video-Prediction) (CVPR 2022)
+`simvp_inference_simple.py` and `diffusion_future_prediction.py` are optional standalone experiments. They depend on external research code that is **not included** in this repository:
+
+- [SimVP](https://github.com/gaozhangyang/SimVP-Simpler-yet-Better-Video-Prediction)
 - [OpenSTL](https://github.com/chengtan9907/OpenSTL)
 
-To use these scripts, clone the relevant repo alongside this one and adjust the import
-path at the top of the script, e.g.:
+The core perception scripts do not require these repositories. Review each experiment’s imports and model/data expectations before use.
 
-```bash
-git clone https://github.com/gaozhangyang/SimVP-Simpler-yet-Better-Video-Prediction.git SimVP-master
-git clone https://github.com/chengtan9907/OpenSTL.git OpenSTL-OpenSTL-Lightning
-```
+## Scope and limitations
 
-The core pipeline (`final_autonomous_dashboard.py` and everything it depends on) does
-**not** require either of these — they're only used by the standalone future-frame
-prediction baseline scripts.
+- This is a learning and integration prototype, **not** a production autonomous-driving system and not intended for vehicle control or safety-critical decisions.
+- Monocular depth and image-space motion are approximate; results depend on camera assumptions, scene conditions, model predictions, and KITTI calibration/data.
+- TTC and collision probabilities are experimental estimates, not calibrated safety probabilities.
+- The saved images/videos are qualitative examples. This README does not claim measured accuracy, latency, or state-of-the-art performance.
+- The scripts are modular experiments and may differ in configuration, dependencies, and maturity. Future-frame prediction experiments are especially exploratory.
 
-## Results
+## Credits and licenses
 
-- Trained a ConvLSTM model on KITTI sequences to forecast future frames; used the
-  predicted frames to generate early collision-risk heatmaps ahead of real-time detections.
-- Monte Carlo TTC scoring surfaces high-risk objects before a simple constant-velocity
-  estimate would flag them, by sampling velocity uncertainty.
-- Full dashboard runs end-to-end against real KITTI sequences with live detection,
-  tracking, depth, trajectory prediction, and risk overlay.
-
-See the `*.png` and `*.mp4` files in this repo for sample output (detection/tracking,
-trajectory prediction, BEV planning, and future-frame prediction).
-
-## Credits
-
-- **MiDaS** — Ranftl et al., Intel ISL, loaded via `torch.hub` at runtime.
+- **KITTI** — Geiger et al., Karlsruhe Institute of Technology / TTI Chicago. See the [KITTI website](https://www.cvlibs.net/datasets/kitti/).
 - **YOLOv8** — [Ultralytics](https://github.com/ultralytics/ultralytics).
-- **SORT** — Bewley et al., *"Simple Online and Realtime Tracking"*, vendored in
-  `sort.py` under its original **GPLv3** license. See the license header in that file.
-- **SimVP** / **OpenSTL** — used as optional external baselines for future-frame
-  prediction (see [above](#optional-future-frame-prediction-baselines-simvp--openstl));
-  not vendored in this repo.
-- **KITTI dataset** — Geiger et al., Karlsruhe Institute of Technology / TTI Chicago.
+- **MiDaS** — Ranftl et al., Intel ISL; loaded through `torch.hub`.
+- **SORT** — Bewley et al., “Simple Online and Realtime Tracking”; vendored in `sort.py`. See its license header (GPLv3).
+- **SimVP / OpenSTL** — optional external baselines; not vendored here.
 
-## Status / honest scope
+---
 
-This is an integration and systems-engineering project, not novel research — the value
-is in wiring together depth estimation, detection, tracking, prediction, and risk
-scoring into one debuggable, real-time pipeline against real sensor data, not in any
-single model being new. Some experimental scripts (diffusion-based future-frame
-prediction) are exploratory and less polished than the core dashboard.
-
+**Author:** [Chirayu Kapoor](https://github.com/chirayukapoor5) · [Repository](https://github.com/chirayukapoor5/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring)
