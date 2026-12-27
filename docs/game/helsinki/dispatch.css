@@ -21,6 +21,7 @@ aside { padding:24px; overflow:auto; border-right:1px solid var(--line); }
 form { margin:10px 0; gap:6px; }
 input { width:100%; min-width:0; background:#090e1b; padding-block:12px; }
 #go,#next { color:#181521; background:var(--gold); }
+#drive:not([hidden]) { display:block; margin:8px 0; border-radius:8px; padding:10px; text-align:center; font-weight:750; background:var(--mint); color:#101724; }
 .links button { padding:4px 0; border:0; background:none; color:var(--muted); }
 #metrics { margin:20px 0; padding:16px 0; border-block:1px solid var(--line); }
 #metrics strong { display:block; font-size:21px; font-variant-numeric:tabular-nums; white-space:nowrap; }

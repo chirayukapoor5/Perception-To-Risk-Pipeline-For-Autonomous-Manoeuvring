@@ -27,6 +27,8 @@ function start(address) {
   $("address").setCustomValidity("");
   const id = data.addresses.indexOf(address);
   $("google").href = "./google.html?id=" + id;
+  $("drive").href = "./drive.html?address=" + encodeURIComponent(address.label);
+  $("drive").hidden = false;
   const params = new URLSearchParams({
     api:"1", map_action:"map", center:address.lat + "," + address.lon, zoom:"19", basemap:"satellite"
   });
@@ -134,7 +136,8 @@ function drive(index) {
 }
 
 function findAddress(name) {
-  return data.addresses.find(a => a.label.toLowerCase() === name.trim().toLowerCase());
+  return data.addresses.find(a => a.label === name.trim()) ??
+    data.addresses.find(a => a.label.toLowerCase() === name.trim().toLowerCase());
 }
 
 async function setup() {
@@ -170,7 +173,7 @@ async function setup() {
   input.oninput = () => {
     input.setCustomValidity("");
     const editing = input.value !== destination.label;
-    $("google").hidden = $("satellite").hidden = editing;
+    $("drive").hidden = $("google").hidden = $("satellite").hidden = editing;
   };
   input.onfocus = () => input.select();
   $("center").onclick = () => view.recenter();

@@ -10,30 +10,53 @@ export function interpolate(a, b, fraction) {
   return a.map((v, i) => v + (b[i] - v) * fraction);
 }
 
-// Insert a terminal at the nearest point of the addressed street. Keep its curved
-// geometry for both the delivery animation and the distance charged to the player.
-export function network(data, address) {
+const districts = new WeakMap();
+
+function pair(a, b, name, path) {
+  const metres = length(path);
+  return [
+    {to: b, path, name, metres, point: path.at(-1)},
+    {to: a, path: path.slice().reverse(), name, metres, point: path[0]},
+  ];
+}
+
+// Geometry and distances are immutable for the life of a loaded district.
+// Store both adjacency slots so parallel roads can be split independently.
+function prepare(data) {
   const edges = new Map();
   const nodes = new Map();
-  const end = -1;
-  function connect(a, b, name, path) {
-    const metres = length(path);
-    for (const [from, to, points] of [[a,b,path], [b,a,path.slice().reverse()]]) {
-      if (!edges.has(from)) edges.set(from, []);
-      nodes.set(from, points[0]);
-      edges.get(from).push({to, path:points, name, metres, point:points.at(-1)});
-    }
+  function append(id, edge) {
+    if (!edges.has(id)) edges.set(id, []);
+    nodes.set(id, edge.path[0]);
+    return edges.get(id).push(edge) - 1;
   }
-  data.roads.forEach(({a,b,name,points}, i) => {
-    if (i !== address.road) {
-      connect(a,b,name,points);
-      return;
-    }
-    const k = address.segment;
-    const stop = interpolate(points[k], points[k+1], address.fraction);
-    connect(a,end,name,[...points.slice(0,k+1),stop]);
-    connect(end,b,name,[stop,...points.slice(k+1)]);
+  const slots = data.roads.map(({a,b,name,points}) => {
+    const [forward, reverse] = pair(a,b,name,points);
+    return [append(a,forward), append(b,reverse)];
   });
+  const district = {nodes, edges, slots};
+  districts.set(data, district);
+  return district;
+}
+
+export function network(data, address) {
+  const base = districts.get(data) ?? prepare(data);
+  const nodes = new Map(base.nodes);
+  const edges = new Map(base.edges);
+  const end = -1;
+  const {a,b,name,points} = data.roads[address.road];
+  const [slotA,slotB] = base.slots[address.road];
+  const k = address.segment;
+  const stop = interpolate(points[k], points[k+1], address.fraction);
+  const [fromA,toA] = pair(a,end,name,[...points.slice(0,k+1),stop]);
+  const [toB,fromB] = pair(end,b,name,[stop,...points.slice(k+1)]);
+  // Copy only the two junction lists that change for this delivery.
+  edges.set(a, base.edges.get(a).slice());
+  edges.set(b, base.edges.get(b).slice());
+  edges.get(a)[slotA] = fromA;
+  edges.get(b)[slotB] = fromB;
+  nodes.set(end, stop);
+  edges.set(end, [toA,toB]);
 
   // One reverse Dijkstra search supplies an exact remaining distance from
   // every junction, including side streets chosen after a missed turn.

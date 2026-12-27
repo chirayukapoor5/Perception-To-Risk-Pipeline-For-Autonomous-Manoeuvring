@@ -1,0 +1,41 @@
+name: Navigation checks
+
+on:
+  push:
+    paths:
+      - "docs/game/**"
+      - "tests/**"
+      - "tools/snap_addresses.cpp"
+      - ".github/workflows/navigation.yml"
+  pull_request:
+    paths:
+      - "docs/game/**"
+      - "tests/**"
+      - "tools/snap_addresses.cpp"
+      - ".github/workflows/navigation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Reproduce street projections with the C++ matcher
+        run: |
+          g++ -std=c++11 -O3 -Wall -Wextra -pedantic tools/snap_addresses.cpp -o matcher
+          node tests/check_addresses.mjs ./matcher
+      - name: Verify the delivery networks and driving controls
+        run: |
+          node tests/helsinki.mjs
+          node tests/signal-run.mjs
+          node tests/motor.mjs
+          node tests/breaks.mjs

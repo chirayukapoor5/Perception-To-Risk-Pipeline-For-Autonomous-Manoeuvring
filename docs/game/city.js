@@ -414,7 +414,7 @@ function loft(sections) {
     return surface;
 }
 
-function makeCar(scene) {
+export function makeCar(scene) {
     const root = new THREE.Group();
     const shell = new THREE.Group();
     root.add(shell);
@@ -654,6 +654,14 @@ function protectCamera(camera, x, z) {
     }
 }
 
+export function makeSky(scene, radius = 640) {
+    const sky = addMesh(scene, new THREE.SphereGeometry(radius, 32, 20), new THREE.ShaderMaterial({
+        vertexShader: skyVertex, fragmentShader: skyFragment, side: THREE.BackSide, depthWrite: false
+    }), 0, 0, 0);
+    sky.renderOrder = -10;
+    return sky;
+}
+
 export function createCity(container) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     const nativeRatio = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -674,10 +682,7 @@ export function createCity(container) {
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(0xad788c, 0.0056);
     const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 1100);
-    const sky = addMesh(scene, new THREE.SphereGeometry(640, 32, 20), new THREE.ShaderMaterial({
-        vertexShader: skyVertex, fragmentShader: skyFragment, side: THREE.BackSide, depthWrite: false
-    }), 0, 0, 0);
-    sky.renderOrder = -10;
+    const sky = makeSky(scene);
 
     scene.add(new THREE.HemisphereLight(0xffdac7, 0x594a88, 2.0));
     const sunlight = new THREE.DirectionalLight(0xffb779, 2.25);

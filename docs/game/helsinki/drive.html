@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14121a">
+  <meta name="description" content="Drive the real streets of Helsinki in Signal Run. Race five timed deliveries or choose from over a thousand addresses.">
+  <title>Signal Run | Helsinki</title>
+  <meta property="og:title" content="Signal Run | Helsinki">
+  <meta property="og:description" content="Race the clock through central Helsinki in 3D. Five missions and 1,083 delivery addresses.">
+  <meta property="og:image" content="https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/driving.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315111d'/%3E%3Cpath fill='%23ffda4b' d='M5 22h4v4H5zm9-6h4v10h-4zm9-8h4v18h-4z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./race.css">
+  <script type="importmap">{"imports":{"three":"../three.module.min.js"}}</script>
+</head>
+<body data-screen="menu">
+  <div id="world" aria-hidden="true"></div>
+  <div class="world-shade" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <a class="wordmark" href="./drive.html" aria-label="Signal Run Helsinki">
+      <span class="signal" aria-hidden="true"><i></i><i></i><i></i></span>
+      SIGNAL<span class="accent">/</span>RUN
+    </a>
+    <nav aria-label="More maps and games">
+      <a id="puzzle" href="./">Route puzzle <span aria-hidden="true">↗</span></a>
+      <a id="google" href="./google.html">Google Maps 3D <span aria-hidden="true">↗</span></a>
+      <a href="../">Classic <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="menu" id="menu">
+    <div class="menu-inner">
+      <div class="city-label"><span></span> HELSINKI, FINLAND</div>
+      <h1>Signal <em>Run<span aria-hidden="true">///</span></em></h1>
+      <p class="intro">Race the clock on the real streets of Helsinki.</p>
+
+      <section class="setup" aria-label="Choose a delivery">
+        <div class="level-caption">
+          <span>Campaign</span>
+          <span id="levelStars" class="stars" aria-label="No stars earned">☆☆☆</span>
+        </div>
+        <div class="levels" id="levelOptions" aria-label="Campaign levels"></div>
+        <form class="address-form" id="search">
+          <label for="address">Delivery address</label>
+          <div class="address-controls">
+            <input id="address" list="addresses" type="text" placeholder="Find an address" autocomplete="off" disabled>
+            <button type="submit" class="address-button" id="go" aria-label="Select address" title="Select address" disabled>✓</button>
+            <button type="button" class="address-button" id="shuffle" aria-label="Random address" title="Random address" disabled>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c5 0 7 12 12 12h4M3 18h2c5 0 7-12 12-12h4m-3-3 3 3-3 3m0 6 3 3-3 3"/></svg>
+            </button>
+          </div>
+          <datalist id="addresses"></datalist>
+        </form>
+
+        <button id="start" type="button" class="primary" disabled>
+          <span>Start delivery</span><span aria-hidden="true">→</span>
+        </button>
+        <label class="assist">
+          <input type="checkbox" id="assist" checked aria-describedby="assist-info">
+          <span>Steering assist <small id="assist-info">Auto-turns · Turn off for 3 stars</small></span>
+        </label>
+        <p id="menuStatus" class="menu-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="menu-footer" id="menuFooter">
+    <span class="key-tip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys to drive</span></span>
+    <span class="touch-tip">Hold the on-screen arrows to drive</span>
+    <span id="coverage"></span>
+  </footer>
+
+  <section class="hud" id="hud" aria-label="Driving controls" hidden>
+    <div class="run-label">
+      <span id="hudLevel"></span>
+      <strong id="hudName"></strong>
+    </div>
+    <div class="navigation">
+      <span class="nav-icon" id="navIcon" aria-hidden="true">↑</span>
+      <div class="nav-text">
+        <span id="navDistance"></span>
+        <strong id="navInstruction"></strong>
+        <span id="navStreet"></span>
+      </div>
+    </div>
+    <div class="run-tools">
+      <div class="clock" id="clock"><span>Time left</span><strong id="timeLeft">0:00</strong></div>
+      <button class="icon-button" id="pause" aria-label="Pause (P)" title="Pause (P)" type="button">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>
+      </button>
+    </div>
+    <div class="notice-wrap" role="status"><div id="notice"></div></div>
+    <div class="speed">
+      <div class="speed-readout"><strong id="speed">0</strong><span>KM/H</span></div>
+      <div class="speed-meter" aria-hidden="true"><i></i></div>
+      <strong id="street"></strong>
+      <button class="recover" id="recover" type="button" title="Recover (R)"><span aria-hidden="true">↶</span> Recover <kbd>R</kbd></button>
+    </div>
+    <div class="steering" aria-label="Touch driving controls">
+      <div>
+        <button type="button" data-control="left" aria-label="Steer left"><b>←</b><span>Left</span></button>
+        <button type="button" data-control="right" aria-label="Steer right"><b>→</b><span>Right</span></button>
+      </div>
+      <div>
+        <button type="button" data-control="brake" aria-label="Brake or reverse"><b>↓</b><span>Brake</span></button>
+        <button type="button" data-control="gas" aria-label="Accelerate"><b>↑</b><span>Gas</span></button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="map" id="map" aria-label="Route map" hidden>
+    <div class="map-heading"><span>Route map</span><span class="map-signal" id="mapMode">GPS</span></div>
+    <canvas id="minimap" width="360" height="360" aria-label="Heading-up map of nearby Helsinki roads, the delivery route and drop-off"></canvas>
+    <div class="map-footer"><strong id="remaining"></strong><span>to drop</span></div>
+  </aside>
+
+  <dialog id="dialog" aria-labelledby="dialogTitle">
+    <div class="dialog-route" id="dialogRoute"></div>
+    <h2 id="dialogTitle"></h2>
+    <div class="result-stars stars" id="resultStars" hidden></div>
+    <p id="dialogText"></p>
+    <div class="dialog-actions">
+      <button id="dialogPrimary" type="button" class="primary"></button>
+      <button id="retry" type="button" class="secondary">Restart</button>
+      <button id="returnToLevels" type="button" class="secondary">Menu</button>
+    </div>
+  </dialog>
+
+  <a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  <script type="module" src="./race.js"></script>
+</body>
+</html>

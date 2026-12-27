@@ -9,6 +9,8 @@ const ELEVATION = Math.PI * 0.315;
 const PITCH_SCALE = Math.sin(ELEVATION);
 const EMPTY = [];
 
+export { pointHash, outline, quad, batch, geometry, fillPolygon, ribbon, pointInPolygon };
+
 function pointHash(x, z, seed = 0) {
   const number = Math.sin(x * 12.9898 + z * 78.233 + seed * 31.441) * 43758.5453;
   return number - Math.floor(number);

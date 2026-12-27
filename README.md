@@ -1,5 +1,58 @@
 # KITTI Autonomous Perception & Risk Pipeline
 
+## Signal Run · Helsinki
+
+**[Drive in 3D](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/drive.html)** ·
+[Plan a delivery](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/) ·
+[Replay a KITTI GPS outage](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/)
+
+Race through central Helsinki on five timed deliveries or search 1,083 addresses.
+Press **Start delivery** and hold **W**, **↑** or **Gas**. Steering assist follows
+the route until you steer. Turn it off to earn three stars. Use **A/D** to turn,
+**S** to brake or reverse, **R** to recover and **P** to pause. Best scores stay
+in your browser. The route puzzle and driving game share the selected destination.
+
+[![Signal Run showing the turn onto Aleksanterinkatu and a live route map](docs/game/helsinki/driving.jpg)](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/drive.html)
+
+**Try a missed turn.** Steer right at the start. The
+[driving engine](docs/game/helsinki/motor.js) searches nearby road segments
+in a spatial grid and uses heading and the previous match to resolve junctions.
+The map and guidance update from the new street. The
+[Three.js renderer](docs/game/helsinki/chase.js) uses a collision-aware camera,
+custom shaders and adaptive resolution. A 2D map keeps the game playable
+without WebGL. This simulation uses OpenStreetMap geometry and simplified
+two-way rules. The separate KITTI benchmark uses recorded sensor data.
+
+### Navigation checks and performance
+
+The [CI workflow](.github/workflows/navigation.yml) compiles the C++ address
+matcher and checks its output against every published projection within 1 mm.
+That tolerance measures reproducibility. Physical address accuracy depends on
+the source map. The driving tests cover all 1,083 assisted deliveries and
+exercise manual control, missed turns, recovery, timeout and scoring.
+
+Caching street geometry and copying only the affected junction lists reduced
+median route preparation time for all destinations from **369.2 ms to 247.3 ms**
+on an i5-10300H with Node 26.13.0. The comparison used seven alternating passes
+after warm-up and checked every junction distance and starting route against
+commit `1117ad1`. The timing excludes rendering and network I/O.
+
+```sh
+# Run from the repository root with Node 24+ and a C++11 compiler.
+g++ -std=c++11 -O3 tools/snap_addresses.cpp -o matcher
+node tests/check_addresses.mjs ./matcher
+node tests/motor.mjs
+git show 1117ad1:docs/game/helsinki/network.js > baseline.mjs
+node tools/benchmark_routes.mjs baseline.mjs
+python -m http.server 8000 --directory docs
+```
+
+The optional [between-delivery placement](docs/game/helsinki/breaks.js)
+is off by default. It loads no ad script in this configuration. After
+[AdSense and H5 approval](https://developers.google.com/ad-placement/docs/signup)
+and consent setup, configure the approved public publisher ID and use
+[test mode](https://developers.google.com/ad-placement/docs/test) before live use.
+
 ## Helsinki Dispatch
 
 [Play Helsinki Dispatch](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/).
