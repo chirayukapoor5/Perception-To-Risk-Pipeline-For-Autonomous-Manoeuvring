@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1222">
+  <title>Helsinki Dispatch · Signal Run</title>
+  <meta property="og:title" content="Helsinki Dispatch · Signal Run">
+  <meta property="og:image" content="https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/preview.jpg">
+  <meta name="description" content="Learn central Helsinki by delivering to real street addresses in a 3D route puzzle.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="dispatch.css">
+  <script type="importmap">{"imports":{"three":"../three.module.min.js"}}</script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">◂ SIGNAL <b>RUN</b></a>
+    <h1>Helsinki Dispatch</h1>
+    <button id="restart">↻ Restart</button>
+  </header>
+  <main>
+    <aside>
+      <section class="address">
+        <div class="row"><label for="address">Delivery address</label><span id="level"></span></div>
+        <form id="search">
+          <input id="address" type="search" list="addresses" placeholder="Search Helsinki addresses" required autocomplete="off" disabled>
+          <datalist id="addresses"></datalist>
+          <button id="go" disabled>Go</button>
+        </form>
+        <div class="row links">
+          <a id="satellite" target="_blank" rel="noopener noreferrer">Satellite ↗</a>
+          <a id="google" target="_blank" rel="noopener noreferrer">Google Maps 3D ↗</a>
+          <button id="shuffle">Random drop</button>
+        </div>
+      </section>
+      <section id="metrics">
+        <div><small>Travelled</small><strong id="travel">0 m</strong></div>
+        <div><small>To go</small><strong id="left">—</strong></div>
+        <div><small>Target</small><strong id="target">—</strong></div>
+      </section>
+      <section class="navigation">
+        <h2 id="destination">Loading Helsinki…</h2>
+        <p id="prompt" role="status">Preparing the street map.</p>
+        <div id="options"></div>
+        <button id="hint" hidden>Show shortest route</button>
+      </section>
+      <footer>
+        <span id="coverage"></span>
+        <span>Arcade rules · streets run both ways</span>
+      </footer>
+    </aside>
+    <section class="map" aria-label="Interactive city">
+      <div id="city"></div>
+      <button id="center" title="Fit route to screen">⌖ Fit route</button>
+      <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="./district.json" download>ODbL data</a></div>
+    </section>
+  </main>
+  <script type="module" src="dispatch.js"></script>
+</body>
+</html>

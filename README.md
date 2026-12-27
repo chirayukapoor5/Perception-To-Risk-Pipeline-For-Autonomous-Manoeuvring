@@ -1,5 +1,59 @@
 # KITTI Autonomous Perception & Risk Pipeline
 
+## Helsinki Dispatch
+
+[Play Helsinki Dispatch](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/).
+Pick a numbered street at each junction to deliver to a Helsinki address.
+Solve five deliveries, search 1,083 destinations or choose a random drop.
+The red pin marks the address. Delivery occurs at its projection onto the
+named street. A shortest trip without hints earns three stars.
+
+[![Helsinki Dispatch with a delivery to Aleksanterinkatu 52](docs/game/helsinki/preview.jpg)](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/)
+
+The [game map](docs/game/helsinki/view.js) renders 834 building footprints
+in WebGL with Three.js. Roof details, lighting and vegetation are stylized.
+Heights come from mapped heights, floor counts or estimates. The game treats
+streets as two-way paths, including pedestrian streets. Its distance score
+applies to the game network.
+
+**Satellite** opens the destination in Google Maps. **Google Maps 3D** opens
+a separate Google Maps JavaScript API viewer for that address. To load Google
+imagery, enter a browser key for the Maps JavaScript API restricted to this
+site. Imagery varies with coverage. The game itself runs without a key.
+[Google Maps setup](https://developers.google.com/maps/documentation/javascript/get-api-key)
+
+The [C++ matcher](tools/snap_addresses.cpp) groups street segments by name
+and projects each address onto the closest matching segment. The
+[route planner](docs/game/helsinki/network.js) splits the delivery segment
+at that point and uses reverse Dijkstra search to compute distance to the
+destination from every junction. All searches run locally in the browser.
+
+### Map data and reproduction
+
+[District data](docs/game/helsinki/district.json) © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+via [BBBike Helsinki](https://download.bbbike.org/osm/bbbike/Helsinki/).
+The derived database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+The build clips central Helsinki, converts geographic coordinates to local
+metres, merges street segments and retains addresses within 55 m of a matching
+street on the largest connected network. Future extracts may change coverage.
+
+Run these commands from the repository root with Python 3.11+, a C++11
+compiler and Node 22.12+. The first three commands are only needed to rebuild
+the bundled map from a downloaded Helsinki.osm.pbf extract.
+
+```sh
+python -m pip install osmium
+g++ -std=c++11 -O3 tools/snap_addresses.cpp -o snap_addresses
+python tools/build_helsinki.py Helsinki.osm.pbf ./snap_addresses docs/game/helsinki/district.json
+node tests/helsinki.mjs
+python -m http.server 8765 --directory docs
+```
+
+On Windows, pass `./snap_addresses.exe` as the executable. Open
+`http://localhost:8765/game/helsinki/` to play.
+
+## Arcade and drive analysis
+
 **[Play Signal Run](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/)** · [Explore Route Replay](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/)
 
 Signal Run puts you behind the wheel of a courier car in a fictional coastal city.

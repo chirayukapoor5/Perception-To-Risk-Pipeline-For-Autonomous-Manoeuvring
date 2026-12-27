@@ -41,6 +41,11 @@ body[data-screen="menu"] .world-shade {
 .replay span { color: var(--accent); margin-left: 4px; }
 .replay:hover { border-color: var(--accent); }
 .top-actions { display: flex; align-items: stretch; gap: 5px; }
+.helsinki { color:var(--accent); border-color:#ffda4b88; }
+@media(max-width:540px) {
+  .top-actions .replay, .top-actions .sound-toggle { padding:7px 5px; font-size:10px; }
+  .top-actions { flex-wrap:wrap; justify-content:flex-end; }
+}
 .sound-toggle { padding: 5px 8px; border: 1px solid var(--edge); background: #15101b65; color: var(--cream); white-space: nowrap; font: 400 10px/1 var(--mono); }
 .sound-toggle:hover, .sound-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .dialog-sound { margin-top: 15px; min-height: 31px; }
