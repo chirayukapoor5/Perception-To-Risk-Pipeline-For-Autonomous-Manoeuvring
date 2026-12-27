@@ -235,6 +235,18 @@ python localization_benchmark.py --oxts /path/to/2011_09_26_drive_0005_sync/oxts
 
 ### Positioning QA for Mapbox workflows
 
+[Open the live KITTI map](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/).
+The map opens in a token-free MapLibre route preview. Enter a Mapbox **public**
+token to switch to Mapbox GL JS with the Standard basemap. The page passes the
+token to Mapbox from your browser and does not save it. Both renderers use the same
+route layers and filters. **GPS outage only** reduces the three displayed tracks
+from 459 full-drive segments to 144 outage segments.
+
+To preview the site locally, run `python -m http.server 8765 --directory docs`
+and open `http://localhost:8765/`. GitHub Pages serves the static site from
+`docs/`. When regenerating the bundled demo run, copy its GeoJSON export into
+`docs/route-review.geojson` as well.
+
 Review a localization run before using its track in a map. The dashboard compares
 the OXTS reference, dead reckoning, and the EKF; highlights segments over the error
 budget in red; and can isolate the GPS outage. It opens with drive 0005 and a 1.5 m

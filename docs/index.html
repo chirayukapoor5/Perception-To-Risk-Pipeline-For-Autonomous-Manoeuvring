@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KITTI Positioning QA</title>
+  <link href="https://api.mapbox.com/mapbox-gl-js/v3.35.0/mapbox-gl.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.css" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #101923; color: #eaf0f6; font: 16px system-ui, sans-serif; }
+    main { max-width: 1150px; margin: auto; padding: 28px clamp(14px, 4vw, 40px); }
+    h1 { margin: 0 0 6px; font-size: clamp(24px, 5vw, 40px); }
+    p { margin: 8px 0 16px; }
+    fieldset { display: flex; flex-wrap: wrap; gap: 12px 24px; border: 1px solid #536478; padding: 12px; }
+    label { display: inline-flex; gap: 7px; align-items: center; }
+    input { accent-color: #52d8b8; }
+    form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+    form input, button { padding: 8px; font: inherit; }
+    #map { height: min(60vh, 590px); min-height: 300px; border: 1px solid #536478; }
+    #status { font-variant-numeric: tabular-nums; min-height: 1.5em; }
+    a { color: #94dbc9; }
+    .mapboxgl-popup-content, .maplibregl-popup-content { color: #101923; }
+  </style>
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.15.0/dist/maplibre-gl.js"></script>
+  <script defer src="./map.js"></script>
+</head>
+<body>
+  <main>
+    <h1>KITTI Positioning QA</h1>
+    <p>Drive 0005 · GPS fixes withheld from 5 to 10 seconds</p>
+    <form id="provider">
+      <label for="token">Mapbox public token</label>
+      <input id="token" type="password" placeholder="pk.…" autocomplete="off" required pattern="pk\..+">
+      <button>Enable Mapbox basemap</button>
+      <button id="preview" type="button" hidden>Return to preview</button>
+    </form>
+    <p id="engine">MapLibre preview · route only</p>
+    <fieldset id="filters" disabled>
+      <legend>Map filters</legend>
+      <label><input type="checkbox" name="track" value="reference" checked> Reference</label>
+      <label><input type="checkbox" name="track" value="dead_reckoning" checked> Dead reckoning</label>
+      <label><input type="checkbox" name="track" value="ekf" checked> Kalman filter</label>
+      <label><input id="outage" type="checkbox"> GPS outage only</label>
+    </fieldset>
+    <p id="status" role="status">Loading route…</p>
+    <div id="map" aria-label="Interactive KITTI drive map"></div>
+    <p>Select a route segment to inspect its timestamp and position error. Red segments exceed the 1.5 m error budget.</p>
+    <a href="./route-review.geojson" download>Download route GeoJSON</a>
+  </main>
+</body>
+</html>
