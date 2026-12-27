@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111019">
+  <meta name="description" content="Race a dying GPS to the drop point in Signal Run, a real-time city driving game.">
+  <title>Signal Run</title>
+  <meta property="og:title" content="Signal Run · 3D navigation game">
+  <meta property="og:description" content="Make five deliveries through a coastal city. Choose your turns, dodge road closures and find your way when GPS goes dark.">
+  <meta property="og:image" content="https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/signal-run.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315111d'/%3E%3Cpath fill='%23ffda4b' d='M5 22h4v4H5zm9-6h4v10h-4zm9-8h4v18h-4z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800;1,900&family=DM+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body data-screen="menu">
+  <div id="world" aria-hidden="true"></div>
+  <div class="world-shade" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="wordmark" href="./" aria-label="Signal Run home"><span class="signal-mark" aria-hidden="true"><i></i><i></i><i></i></span> SIGNAL<span class="accent">/</span>RUN</a>
+    <div class="top-actions">
+      <button class="sound-toggle" type="button" aria-label="Sound effects" aria-pressed="false" title="Toggle sound effects" data-sound>SFX OFF</button>
+      <a class="replay" href="../">Route Replay <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main class="menu" id="menu">
+    <div class="menu-content">
+      <h1 aria-label="Signal Run"><span>SIGNAL</span><span>RUN<span class="title-mark" aria-hidden="true">///</span></span></h1>
+      <p class="mission">Beat the clock to the drop. The car drives itself. Queue turns before each intersection.</p>
+      <div class="level-picker">
+        <div class="level-caption"><span>SELECT ROUTE</span><span id="levelStars" class="level-stars" aria-label="No stars earned">☆☆☆</span></div>
+        <div class="level-options" id="levelOptions" aria-label="Select route"></div>
+        <p id="levelBrief" class="level-brief"></p>
+      </div>
+      <button id="start" class="primary" type="button"><span>START RUN</span><span aria-hidden="true">→</span></button>
+    </div>
+  </main>
+
+  <footer class="menu-footer">
+    <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> <span>or WASD to steer</span></span>
+    <span><kbd>SPACE</kbd> <span>to start</span></span>
+    <span class="touch-tip">Tap arrows or the route map to steer</span>
+  </footer>
+
+  <section class="hud" id="hud" aria-label="Driving controls" hidden>
+    <div class="run-label"><span id="hudLevel"></span><strong id="hudName"></strong></div>
+    <div class="navigation" id="navigation">
+      <div class="nav-icon" id="navIcon" aria-hidden="true">↑</div>
+      <div class="nav-text"><strong id="navInstruction"></strong><span id="navDistance"></span></div>
+    </div>
+    <div class="run-tools">
+      <div class="clock" id="clock"><span>TIME LEFT</span><strong id="timeLeft">0:00</strong></div>
+      <button class="icon-button" id="pause" aria-label="Pause run" title="Pause (P)" type="button">Ⅱ</button>
+    </div>
+    <div class="notice-wrap" role="status"><div id="notice"></div></div>
+    <div class="speed"><strong id="speed">0</strong><span>KM/H</span></div>
+    <div class="steering" aria-label="Steering">
+      <button type="button" data-turn="left" aria-label="Turn left"><b>←</b><span>LEFT</span></button>
+      <button type="button" data-turn="straight" aria-label="Go straight"><b>↑</b><span>STRAIGHT</span></button>
+      <button type="button" data-turn="right" aria-label="Turn right"><b>→</b><span>RIGHT</span></button>
+      <button type="button" data-turn="back" aria-label="Make a U-turn"><b>↶</b><span>U-TURN</span></button>
+    </div>
+  </section>
+
+  <aside class="map" id="map" aria-label="Route map" hidden>
+    <div class="map-heading"><span>ROUTE MAP</span><span id="gpsStatus"><i></i> GPS</span></div>
+    <canvas id="minimap" width="360" height="360" aria-label="Map of the route. Tap the map to steer."></canvas>
+    <div class="map-footer"><span id="remaining"></span><span>TAP TO STEER</span></div>
+  </aside>
+
+  <div class="dialog-backdrop" id="dialogBackdrop" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <div class="dialog-route" id="dialogRoute"></div>
+      <h2 id="dialogTitle"></h2>
+      <div class="result-stars" id="resultStars" hidden></div>
+      <p id="dialogText"></p>
+      <div class="dialog-actions">
+        <button id="dialogPrimary" type="button" class="primary"></button>
+        <button id="retry" type="button" class="secondary">Retry</button>
+        <button id="returnToLevels" type="button" class="secondary">Levels</button>
+      </div>
+      <button class="sound-toggle dialog-sound" type="button" aria-label="Sound effects" aria-pressed="false" data-sound>SFX OFF</button>
+    </section>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

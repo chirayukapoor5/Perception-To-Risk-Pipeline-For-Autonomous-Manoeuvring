@@ -1,5 +1,50 @@
 # KITTI Autonomous Perception & Risk Pipeline
 
+**[Play Signal Run](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/)** · [Explore Route Replay](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/)
+
+Signal Run puts you behind the wheel of a courier car in a fictional coastal city.
+Choose turns at intersections, find detours and remember your route when GPS
+guidance cuts out. Route Replay lets you explore the related engineering question
+on a recorded KITTI drive. How far does the estimated position drift when GPS
+fixes disappear?
+
+## Signal Run
+
+[![Signal Run showing the first delivery route, the next junction and the street map](docs/game/signal-run.jpg)](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/)
+
+The car drives forward automatically. Choose a direction **before the next
+intersection** with the arrow keys, WASD, the steering buttons or a tap on the
+map. Down or S requests a U-turn. Finish the delivery before the timer expires.
+Shorter routes and time left earn stars and points.
+
+Try missing a turn on First Drop to see the route change. Harbor Cut introduces
+closed streets. On Fog Line, memorize the next turn before guidance disappears.
+High Tide and Last Light introduce closures during the run.
+
+### Inside the game
+
+- [Navigation](docs/game/drive.js) uses A* with a Manhattan distance heuristic
+  on 49 intersections. Each road is 40 m long. The search starts from the next
+  junction so a new route respects the block the car is already driving on.
+- A simulated GPS reading drifts around the car. A clamped vector projection
+  finds the nearest point on each open street and the closest candidate becomes
+  the displayed fix. During signal loss, the last fix is held and guidance
+  disappears. The simulation keeps its own position for movement and scoring.
+- [Rendering](docs/game/city.js) uses Three.js, WebGL, a custom GLSL sky and
+  instanced city geometry. The renderer adjusts resolution using smoothed frame
+  times. Heading changes follow the shortest angular distance across north.
+  Browsers without WebGL can play on the 2D map.
+- The game uses a fictional street network. The measured KITTI results below
+  come from the separate Python localization benchmark.
+
+To play locally, run `python -m http.server 8765 --directory docs` from the
+repository root and open `http://localhost:8765/game/`. Run
+`node tests/signal-run.mjs` with Node 22.12 or newer for the simulation checks.
+The [Three.js license](docs/game/THREE-LICENSE.txt) accompanies the bundled
+renderer.
+
+## KITTI perception pipeline
+
 A computer-vision prototype that turns KITTI driving footage into a multi-stage scene-understanding and risk-visualization pipeline. It combines object detection, multi-object tracking, monocular depth, motion prediction, time-to-collision (TTC) risk estimates, and bird’s-eye-view (BEV) visualizations.
 
 **The goal:** explore how perception and prediction components can be connected into a debuggable autonomous-driving workflow—not to present a safety-certified self-driving system or a novel model.
