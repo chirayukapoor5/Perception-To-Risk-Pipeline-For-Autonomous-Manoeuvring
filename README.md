@@ -233,4 +233,43 @@ python localization_benchmark.py --oxts /path/to/2011_09_26_drive_0005_sync/oxts
 
 [Benchmark plot](results/kitti-0005/benchmark.png) · [Raw metrics](results/kitti-0005/metrics.json)
 
+### Positioning QA for Mapbox workflows
+
+Review a localization run before using its track in a map. The dashboard compares
+the OXTS reference, dead reckoning, and the EKF; highlights segments over the error
+budget in red; and can isolate the GPS outage. It opens with drive 0005 and a 1.5 m
+demo budget. Choose a budget appropriate for each new run.
+
+```sh
+python -m streamlit run positioning_qa.py --server.address localhost --browser.gatherUsageStats false
+```
+
+To review another run, export it using the same OXTS directory that produced the
+benchmark. Upload the resulting GeoJSON to Positioning QA.
+
+```sh
+python positioning_qa.py --tracks results/kitti-0005/tracks.csv --metrics results/kitti-0005/metrics.json --oxts /path/to/2011_09_26_drive_0005_sync/oxts --output route-review.geojson --error-budget 1.5
+```
+
+For an existing Mapbox GL JS map, host the exported GeoJSON alongside your
+application and add this source and layer after the style loads. Add separate
+layers or filters for each `track`, `gps_outage`, or `over_budget` value as needed.
+The local dashboard can run without a Mapbox token.
+
+```js
+map.addSource("positioning-qa", { type: "geojson", data: "./route-review.geojson" });
+map.addLayer({
+  id: "positioning-qa-ekf",
+  type: "line",
+  source: "positioning-qa",
+  filter: ["==", ["get", "track"], "ekf"],
+  paint: {
+    "line-color": ["case", ["get", "over_budget"], "#c83535", "#176b5b"],
+    "line-width": 4
+  }
+});
+```
+
+[Mapbox sources and layers guide](https://docs.mapbox.com/mapbox-gl-js/guides/styles/work-with-layers/)
+
 In the seeded synthetic run, dead reckoning and the EKF had RMSE of 39.86 m and 3.04 m respectively. Their errors at the final outage sample were 39.60 m and 10.80 m. These results describe the synthetic scenario.
