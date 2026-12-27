@@ -156,3 +156,54 @@ The core perception scripts do not require these repositories. Review each exper
 ---
 
 **Author:** [Chirayu Kapoor](https://github.com/chirayukapoor5) · [Repository](https://github.com/chirayukapoor5/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring)
+
+## Localization benchmark and photo location explorer
+
+Install the lightweight add-on dependencies from the repository root:
+
+```sh
+python -m pip install -r requirements-explorers.txt
+python localization_benchmark.py --output outputs/localization-synthetic
+python localization_benchmark.py --oxts /path/to/sequence/oxts --outage 10 20 --output outputs/localization-kitti
+python -m streamlit run photo_geolocator.py --server.address localhost --browser.gatherUsageStats false
+```
+
+The seeded synthetic run compares speed/yaw-rate dead reckoning against an extended
+Kalman filter (EKF) with noisy position fixes withheld from 20 to 40 seconds by
+default. Each run writes a trajectory and error plot, per-frame tracks, and JSON
+metrics for RMSE, the last outage sample, and the first recovery sample.
+
+For KITTI, point `--oxts` at a drive's OXTS directory containing `timestamps.txt`
+and `data/`. Choose an outage within the drive duration. Position is projected
+to a local east/north tangent plane approximation. The initial heading, forward
+velocity, vertical-axis angular rate and position come from processed OXTS
+packets. OXTS position serves as the benchmark reference and as the source of
+available fixes, so the real-data mode measures behavior under simulated fix
+loss against a shared-source reference.
+
+The photo explorer runs locally, shows EXIF GPS after you submit a coordinate
+guess, and plots the guess and available evidence on a map. Visual retrieval
+compares spatial RGB histograms against a local reference collection. It works
+best for visually similar views represented in that collection. Scores measure
+histogram similarity and the explorer returns Unknown below its threshold.
+Map backgrounds may require network access.
+
+Copy `photo_references/manifest.example.csv` to `photo_references/manifest.csv`
+and list photos you own or can use under license. Each row has a file path relative
+to the manifest, a location label, latitude, longitude, source, license, and
+split. Use `reference` for indexed photos and `practice` for distinct, held-out
+photos with known coordinates. Practice mode reveals the recorded location and
+scores your guess by distance. The repository ships a schema for your own photo
+collection. With an empty collection, the upload and EXIF workflow still works.
+
+Run the held-out retrieval evaluation after populating both splits:
+
+```sh
+python photo_geolocator.py --evaluate photo_references/manifest.csv
+```
+
+The evaluation reports the sample count, top-three location accuracy, and the
+Unknown rate. Use different captures for each split so the evaluation measures
+retrieval across photos.
+
+In the seeded synthetic run, dead reckoning and the EKF had RMSE of 39.86 m and 3.04 m respectively. Their errors at the final outage sample were 39.60 m and 10.80 m. These results describe the synthetic scenario.
