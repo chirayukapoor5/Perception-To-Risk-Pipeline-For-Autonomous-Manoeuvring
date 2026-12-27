@@ -235,7 +235,19 @@ python localization_benchmark.py --oxts /path/to/2011_09_26_drive_0005_sync/oxts
 
 ### Positioning QA for Mapbox workflows
 
-[Open the live KITTI map](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/).
+[Open Route Replay](https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/)
+to scrub the synchronized map and position-error timeline for KITTI drive 0005.
+Select a route segment to jump to its timestamp. Change the error budget to
+update the red route segments and the report's time over budget and recovery
+measurements. Recovery is measured from the first returning fix to the first
+sample at or below budget. The report estimates duration from the time between
+samples.
+
+At the default 1.5 m budget, the EKF peaks at 1.73 m during the outage, spends
+about 1.96 s above budget and is within budget at the first returning fix.
+Dead reckoning peaks at 1.85 m, spends about 2.27 s above budget during the outage,
+and does not return within budget before the drive ends.
+
 The map opens in a token-free MapLibre route preview. Enter a Mapbox **public**
 token to switch to Mapbox GL JS with the Standard basemap. The page passes the
 token to Mapbox from your browser and does not save it. Both renderers use the same
