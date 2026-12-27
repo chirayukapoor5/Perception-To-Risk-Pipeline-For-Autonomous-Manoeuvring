@@ -1,0 +1,12 @@
+{
+  "dead_reckoning": {
+    "rmse_m": 1.668540868392729,
+    "last_outage_error_m": 1.848521139512536,
+    "first_recovery_error_m": 1.85793994278012
+  },
+  "ekf": {
+    "rmse_m": 0.7266247595354546,
+    "last_outage_error_m": 1.7097805491757496,
+    "first_recovery_error_m": 0.9219286358309208
+  }
+}

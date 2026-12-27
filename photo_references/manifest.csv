@@ -1,0 +1,5 @@
+file,label,latitude,longitude,source,license,split
+paris-reference.jpg,Eiffel Tower,48.85837,2.29448,"DeveshT (resized, metadata stripped) | https://commons.wikimedia.org/wiki/File:A_view_of_Eiffel_Tower.jpg",https://creativecommons.org/publicdomain/zero/1.0/,reference
+paris-practice.jpg,Eiffel Tower,48.85837,2.29448,"Benh LIEU SONG (resized, metadata stripped) | https://commons.wikimedia.org/wiki/File:Tour_Eiffel_Wikimedia_Commons.jpg",https://creativecommons.org/licenses/by-sa/3.0/,practice
+rome-reference.jpg,Colosseum,41.89021,12.49223,"Diliff (resized, metadata stripped) | https://commons.wikimedia.org/wiki/File:Colosseum_in_Rome%2C_Italy_-_April_2007.jpg",https://creativecommons.org/licenses/by-sa/2.5/,reference
+rome-practice.jpg,Colosseum,41.89021,12.49223,"Christoph Strässler (resized, metadata stripped) | https://commons.wikimedia.org/wiki/File:Colosseum%2C_Rome%2C_Italy.jpg",https://creativecommons.org/licenses/by-sa/2.0/,practice

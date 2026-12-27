@@ -126,6 +126,8 @@ def main():
     if known is not None:
         st.write(f"Distance to recorded location · {distance_km((latitude, longitude), known):,.1f} km")
         points.append({"latitude": known[0], "longitude": known[1], "kind": "recorded"})
+    if mode == "Practice":
+        st.caption(f"{row['source']} · {row['license']}")
     st.subheader("Visual matches")
     candidates = matches(image, references, index(manifest, references))
     if not candidates:

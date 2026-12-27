@@ -188,13 +188,19 @@ best for visually similar views represented in that collection. Scores measure
 histogram similarity and the explorer returns Unknown below its threshold.
 Map backgrounds may require network access.
 
-Copy `photo_references/manifest.example.csv` to `photo_references/manifest.csv`
-and list photos you own or can use under license. Each row has a file path relative
+The included [photo manifest](photo_references/manifest.csv) ships two licensed
+reference photos and two separate practice photos of the Eiffel Tower and the
+Colosseum. Select **Practice**, choose a photo, enter your guess, and select
+**Reveal location evidence**. The answers use landmark coordinates.
+
+To replace the collection, use `photo_references/manifest.example.csv` as a
+template for `photo_references/manifest.csv` and list photos you own or can use
+under license. Each row has a file path relative
 to the manifest, a location label, latitude, longitude, source, license, and
 split. Use `reference` for indexed photos and `practice` for distinct, held-out
 photos with known coordinates. Practice mode reveals the recorded location and
-scores your guess by distance. The repository ships a schema for your own photo
-collection. With an empty collection, the upload and EXIF workflow still works.
+scores your guess by distance. With an empty collection, the upload and EXIF
+workflow still works.
 
 Run the held-out retrieval evaluation after populating both splits:
 
@@ -205,5 +211,26 @@ python photo_geolocator.py --evaluate photo_references/manifest.csv
 The evaluation reports the sample count, top-three location accuracy, and the
 Unknown rate. Use different captures for each split so the evaluation measures
 retrieval across photos.
+
+On the two included practice photos, the visual matcher returned **Unknown**
+twice. The set demonstrates the practice workflow and exposes the limits of
+color histogram matching across different views.
+
+### Real KITTI drive result
+
+The [KITTI raw archive for drive 0005](https://s3.eu-central-1.amazonaws.com/avg-kitti/raw_data/2011_09_26_drive_0005/2011_09_26_drive_0005_sync.zip)
+contains 154 synchronized OXTS samples spanning 15.8 seconds. This run withheld
+position fixes from 5 to 10 seconds. All errors are in meters.
+
+| Method | Full-drive RMSE | Last outage sample | First recovery sample |
+| --- | ---: | ---: | ---: |
+| Dead reckoning | 1.67 | 1.85 | 1.86 |
+| EKF | 0.73 | 1.71 | 0.92 |
+
+```sh
+python localization_benchmark.py --oxts /path/to/2011_09_26_drive_0005_sync/oxts --outage 5 10 --output results/kitti-0005
+```
+
+[Benchmark plot](results/kitti-0005/benchmark.png) · [Raw metrics](results/kitti-0005/metrics.json)
 
 In the seeded synthetic run, dead reckoning and the EKF had RMSE of 39.86 m and 3.04 m respectively. Their errors at the final outage sample were 39.60 m and 10.80 m. These results describe the synthetic scenario.
