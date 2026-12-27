@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#14121a">
-  <meta name="description" content="Drive the real streets of Helsinki in Signal Run. Race five timed deliveries or choose from over a thousand addresses.">
+  <meta name="description" content="Free-roam central Helsinki in 3D with advisory Google Maps GPS routing, distinct vehicle physics, traffic, police pursuit, and courier drone flight.">
   <title>Signal Run | Helsinki</title>
   <meta property="og:title" content="Signal Run | Helsinki">
-  <meta property="og:description" content="Race the clock through central Helsinki in 3D. Five missions and 1,083 delivery addresses.">
+  <meta property="og:description" content="Drive anywhere across central Helsinki with an advisory Google Maps route, distinct cars, drift physics, living traffic, wanted stars, and a 12.5 Hz courier drone.">
   <meta property="og:image" content="https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/helsinki/driving.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315111d'/%3E%3Cpath fill='%23ffda4b' d='M5 22h4v4H5zm9-6h4v10h-4zm9-8h4v18h-4z'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,6 +19,7 @@
 <body data-screen="menu">
   <div id="world" aria-hidden="true"></div>
   <div class="world-shade" aria-hidden="true"></div>
+  <div class="speed-fx" id="speedFx" aria-hidden="true"></div>
 
   <header class="topbar" id="topbar">
     <a class="wordmark" href="./drive.html" aria-label="Signal Run Helsinki">
@@ -36,7 +37,7 @@
     <div class="menu-inner">
       <div class="city-label"><span></span> HELSINKI, FINLAND</div>
       <h1>Signal <em>Run<span aria-hidden="true">///</span></em></h1>
-      <p class="intro">Race the clock on the real streets of Helsinki.</p>
+      <p class="intro">Drive anywhere across real Helsinki streets &amp; parks. The blue Google Maps line is only a guide — follow it or carve your own path.</p>
 
       <section class="setup" aria-label="Choose a delivery">
         <div class="level-caption">
@@ -56,12 +57,23 @@
           <datalist id="addresses"></datalist>
         </form>
 
-        <button id="start" type="button" class="primary" disabled>
-          <span>Start delivery</span><span aria-hidden="true">→</span>
-        </button>
+        <div class="vehicle-picker" aria-label="Choose a vehicle">
+          <div class="level-caption">
+            <span>Vehicle</span>
+            <span id="vehicleCompat" class="vehicle-compat"></span>
+          </div>
+          <div class="vehicle-options" id="vehicleOptions"></div>
+        </div>
+
+        <div class="menu-buttons">
+          <button id="start" type="button" class="primary" disabled>
+            <span>Start delivery</span><span aria-hidden="true">→</span>
+          </button>
+          <button id="freeRoamBtn" type="button" class="secondary free-roam-btn" disabled>FREE ROAM</button>
+        </div>
         <label class="assist">
-          <input type="checkbox" id="assist" checked aria-describedby="assist-info">
-          <span>Steering assist <small id="assist-info">Auto-turns · Turn off for 3 stars</small></span>
+          <input type="checkbox" id="assist" aria-describedby="assist-info">
+          <span>GPS Auto-Drive <small id="assist-info">Off by default · Drive manually</small></span>
         </label>
         <p id="menuStatus" class="menu-status" role="status"></p>
       </section>
@@ -69,8 +81,15 @@
   </main>
 
   <footer class="menu-footer" id="menuFooter">
-    <span class="key-tip"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span>or arrow keys to drive</span></span>
-    <span class="touch-tip">Hold the on-screen arrows to drive</span>
+    <span class="key-tip"><kbd>WASD</kbd> <span>drive</span></span>
+    <span class="key-tip"><kbd>SPACE</kbd> <span>drift</span></span>
+    <span class="key-tip"><kbd>SHIFT</kbd> <span>nitro</span></span>
+    <span class="key-tip"><kbd>1</kbd>-<kbd>4</kbd> <span>cars</span></span>
+    <span class="key-tip"><kbd>V</kbd> <span>drone</span></span>
+    <span class="key-tip"><kbd>C</kbd> <span>cam</span></span>
+    <span class="key-tip"><kbd>L</kbd> <span>night/day</span></span>
+    <span class="key-tip"><kbd>H</kbd> <span>horn</span></span>
+    <span class="touch-tip">Free-roam anywhere · blue line is GPS suggestion</span>
     <span id="coverage"></span>
   </footer>
 
@@ -78,8 +97,14 @@
     <div class="run-label">
       <span id="hudLevel"></span>
       <strong id="hudName"></strong>
+      <div class="hud-meta">
+        <span class="badge-pill" id="hudVehicle">Compact</span>
+        <span class="badge-pill hz-pill" id="hudRerouteHz">GPS 2.9 Hz</span>
+        <span class="badge-pill surface-pill" id="hudSurface" hidden>OFF-ROAD</span>
+      </div>
     </div>
-    <div class="navigation">
+
+    <div class="navigation gmaps" id="navigation">
       <span class="nav-icon" id="navIcon" aria-hidden="true">↑</span>
       <div class="nav-text">
         <span id="navDistance"></span>
@@ -87,19 +112,56 @@
         <span id="navStreet"></span>
       </div>
     </div>
-    <div class="run-tools">
-      <div class="clock" id="clock"><span>Time left</span><strong id="timeLeft">0:00</strong></div>
-      <button class="icon-button" id="pause" aria-label="Pause (P)" title="Pause (P)" type="button">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>
-      </button>
+
+    <div class="run-tools-wrap">
+      <div class="run-tools">
+        <div class="clock eta-box" id="etaBox"><span id="etaClock">ETA</span><strong id="eta">0:00</strong></div>
+        <div class="clock" id="clock"><span id="clockLabel">Time left</span><strong id="timeLeft">0:00</strong></div>
+        <button class="icon-button" id="pause" aria-label="Pause (P)" title="Pause (P)" type="button">
+          <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z"/></svg>
+        </button>
+      </div>
+      <div class="wanted-bar" id="wantedBar" aria-label="Wanted level" hidden>
+        <span id="wantedStars">☆☆☆</span>
+        <span class="wanted-tag">PURSUIT</span>
+      </div>
     </div>
+
     <div class="notice-wrap" role="status"><div id="notice"></div></div>
+    <div class="combo-wrap" aria-live="polite"><div id="comboPopup"></div></div>
+
     <div class="speed">
-      <div class="speed-readout"><strong id="speed">0</strong><span>KM/H</span></div>
+      <div class="speed-readout">
+        <strong id="speed">0</strong>
+        <div class="speed-unit">
+          <span class="gear-badge" id="gearBadge">N</span>
+          <span>KM/H</span>
+        </div>
+      </div>
       <div class="speed-meter" aria-hidden="true"><i></i></div>
+      <div class="energy-wrap" title="Nitro / Battery (Shift)">
+        <div class="energy-track"><i id="energyFill"></i></div>
+        <span id="energyLabel">NITRO</span>
+      </div>
       <strong id="street"></strong>
-      <button class="recover" id="recover" type="button" title="Recover (R)"><span aria-hidden="true">↶</span> Recover <kbd>R</kbd></button>
+      <div class="left-tools">
+        <button class="recover" id="recover" type="button" title="Recover to nearest road (R)"><span aria-hidden="true">↶</span> Recover <kbd>R</kbd></button>
+        <button class="mini-btn" id="boostBtn" type="button" aria-pressed="false" title="Hold Shift for nitro">NITRO</button>
+        <button class="mini-btn" id="driftBtn" type="button" aria-pressed="false" title="Hold Space to drift">DRIFT</button>
+        <button class="mini-btn" id="hornBtn" type="button" title="Horn (H)">HORN</button>
+        <button class="mini-btn" id="camBtn" type="button" title="Cycle camera (C)">CAM</button>
+        <button class="mini-btn" id="skyBtn" type="button" title="Sunset / Night / Day (L)">SUNSET</button>
+      </div>
     </div>
+
+    <div class="quick-bar" aria-label="Quick vehicle and route switch">
+      <div class="vehicle-chips" id="hudVehicles"></div>
+      <button class="chip-btn drone-btn" id="droneToggle" type="button" aria-pressed="false" title="Toggle Drone Mode (V)">DRONE <kbd>V</kbd></button>
+      <button class="chip-btn" id="swapRoute" type="button" title="Show alternate Google Maps route (Tab)">ALT <kbd>TAB</kbd></button>
+      <button class="chip-btn" id="autoBtn" type="button" aria-pressed="false" title="Optional GPS Auto-Drive (G)">GPS AUTO <kbd>G</kbd></button>
+      <button class="chip-btn" id="clearVia" type="button" title="Clear Waypoint (X)" hidden>CLEAR VIA</button>
+    </div>
+
     <div class="steering" aria-label="Touch driving controls">
       <div>
         <button type="button" data-control="left" aria-label="Steer left"><b>←</b><span>Left</span></button>
@@ -112,10 +174,17 @@
     </div>
   </section>
 
-  <aside class="map" id="map" aria-label="Route map" hidden>
-    <div class="map-heading"><span>Route map</span><span class="map-signal" id="mapMode">GPS</span></div>
-    <canvas id="minimap" width="360" height="360" aria-label="Heading-up map of nearby Helsinki roads, the delivery route and drop-off"></canvas>
-    <div class="map-footer"><strong id="remaining"></strong><span>to drop</span></div>
+  <aside class="map" id="map" aria-label="Google Maps route radar" hidden>
+    <div class="map-heading">
+      <span>GPS Radar</span>
+      <div class="map-actions">
+        <button class="map-mode-btn" id="mapZoom" type="button" aria-pressed="false" title="Zoom out map">OUT</button>
+        <button class="map-mode-btn" id="mapPinMode" type="button" aria-pressed="false" title="Switch map tap between Waypoint and Destination">VIA</button>
+        <span class="map-signal" id="mapMode">GPS</span>
+      </div>
+    </div>
+    <canvas id="minimap" width="360" height="360" aria-label="Interactive Helsinki GPS radar with advisory blue route, traffic, patrol units, and drop pin."></canvas>
+    <div class="map-footer"><strong id="remaining"></strong><span id="mapHint">tap: via · shift: goal</span></div>
   </aside>
 
   <dialog id="dialog" aria-labelledby="dialogTitle">

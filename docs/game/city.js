@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { createVehicleMesh } from './vehicle-meshes.js';
+import { createEffects, createWaypointMarker, createCameraRig, createTrafficPool, applyLightingPreset, TIME_MODES, LIGHTING_PRESETS } from './effects.js';
+import { getVehicle } from './vehicles.js';
 
 const GRID = 40;
 const ROAD = 12;
@@ -415,89 +418,9 @@ function loft(sections) {
 }
 
 export function makeCar(scene) {
-    const root = new THREE.Group();
-    const shell = new THREE.Group();
-    root.add(shell);
-    scene.add(root);
-    const paint = material(0xffc521, { roughness: 0.26, metalness: 0.22, emissive: 0xc57908, emissiveIntensity: 0.32 });
-    const paintLight = material(0xffe05a, { roughness: 0.31, metalness: 0.18, emissive: 0xcf900e, emissiveIntensity: 0.19 });
-    const trim = material(0x161b2c, { roughness: 0.42, metalness: 0.18 });
-    const glass = material(0x33466e, { roughness: 0.18, metalness: 0.6 });
-    const rubber = material(0x161621);
-    const wheelMetal = material(0xacaab8, { roughness: 0.25, metalness: 0.6 });
-    const tail = flat(0xff284f);
-    const tailHot = flat(0xffa4aa);
-    const headlight = flat(0xe4f9ff);
-    const plate = flat(0xd7dcdd);
-    const plateInk = flat(0x3e4563);
-    const shadow = new THREE.MeshBasicMaterial({ color: 0x170d28, transparent: true, opacity: 0.38, depthWrite: false });
-    const groundShadow = addMesh(root, new THREE.CircleGeometry(1, 24), shadow, 0.19, 0.052, 0.48);
-    groundShadow.rotation.x = -Math.PI / 2;
-    groundShadow.scale.set(1.7, 3.23, 1);
-    const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
-    const bodyBatches = makeBatches(shell);
-    const box = bodyBatches.item;
-
-    addMesh(shell, loft([
-        [-2.27, 0.98, 0.57, 0.29, 0.69], [-1.77, 1.18, 0.72, 0.28, 0.86],
-        [-0.95, 1.14, 0.76, 0.28, 0.92], [0.35, 1.16, 0.74, 0.28, 0.95],
-        [1.32, 1.21, 0.77, 0.28, 0.99], [2.05, 1.13, 0.77, 0.29, 0.95],
-        [2.19, 1.02, 0.66, 0.35, 0.87]
-    ]), paint, 0, 0, 0);
-    addMesh(shell, loft([
-        [-0.97, 0.93, 0.78, 0.76, 0.94], [-0.36, 0.83, 1.19, 0.82, 1.46],
-        [0.62, 0.84, 1.21, 0.84, 1.46], [1.54, 0.97, 0.82, 0.8, 1.01]
-    ]), glass, 0, 0, 0);
-    addMesh(shell, loft([
-        [-0.4, 0.69, 1.438, 1.431, 1.471], [-0.27, 0.73, 1.453, 1.431, 1.49],
-        [0.53, 0.73, 1.45, 1.431, 1.487], [0.69, 0.67, 1.412, 1.4, 1.429]
-    ]), paintLight, 0, 0, 0);
-
-    box(trim, 0, 0.37, 2.12, 1.9, 0.23, 0.28);
-    box(trim, 0, 0.67, 2.19, 2.01, 0.24, 0.07);
-    box(plate, 0, 0.66, 2.232, 0.37, 0.13, 0.018);
-    for (const x of [-0.1, -0.02, 0.057, 0.126]) box(plateInk, x, 0.66, 2.244, 0.031, 0.061, 0.008);
-    box(trim, 0, 0.39, -2.212, 1.58, 0.22, 0.24);
-    box(trim, 0, 0.51, -2.27, 1.04, 0.18, 0.09);
-    box(trim, 0, 1.073, 1.99, 2.25, 0.085, 0.29);
-    box(paintLight, 0, 1.12, 2.01, 2.28, 0.029, 0.27);
-    const tireGeometry = new THREE.CylinderGeometry(0.47, 0.47, 0.28, 20);
-    tireGeometry.rotateZ(Math.PI / 2);
-    const rimGeometry = new THREE.CylinderGeometry(0.29, 0.29, 0.04, 16);
-    rimGeometry.rotateZ(Math.PI / 2);
-    const hubGeometry = new THREE.CylinderGeometry(0.105, 0.105, 0.05, 12);
-    hubGeometry.rotateZ(Math.PI / 2);
-    const wheels = [];
-
-    for (const side of [-1, 1]) {
-        box(paintLight, side * 0.71, 0.99, 1.88, 0.105, 0.2, 0.13);
-        box(paintLight, side * 1.07, 0.98, -0.56, 0.26, 0.135, 0.31);
-        box(trim, side * 1.135, 0.42, 0.04, 0.11, 0.14, 1.49);
-        box(trim, side * 1.099, 0.76, 0.42, 0.035, 0.048, 0.22);
-        box(tail, side * 0.733, 0.742, 2.237, 0.53, 0.114, 0.042);
-        box(tailHot, side * 0.728, 0.759, 2.261, 0.48, 0.035, 0.012);
-        box(tail, side * 0.86, 0.69, 2.237, 0.29, 0.048, 0.04);
-        box(headlight, side * 0.69, 0.637, -2.26, 0.41, 0.082, 0.045);
-        box(wheelMetal, side * 0.75, 0.353, 2.262, 0.19, 0.126, 0.035);
-        for (const z of [-1.45, 1.39]) {
-            const wheel = new THREE.Group();
-            wheel.position.set(side * 1.095, 0.46, z);
-            shell.add(wheel);
-            addMesh(wheel, tireGeometry, rubber, 0, 0, 0);
-            addMesh(wheel, rimGeometry, wheelMetal, side * 0.142, 0, 0);
-            addMesh(wheel, hubGeometry, trim, side * 0.166, 0, 0);
-            const spokes = makeBatches(wheel);
-            for (let index = 0; index < 5; index++) {
-                const angle = TAU * index / 5;
-                spokes.item(trim, side * 0.169, Math.cos(angle) * 0.188, Math.sin(angle) * 0.188,
-                    0.025, 0.18, 0.056, 0, boxGeometry, angle);
-            }
-            spokes.addAll();
-            wheels.push(wheel);
-        }
-    }
-    bodyBatches.addAll();
-    return { root, shell, wheels };
+    const rig = createVehicleMesh('compact');
+    scene.add(rig.root);
+    return rig;
 }
 
 function makeNavigation(scene) {
@@ -505,6 +428,11 @@ function makeNavigation(scene) {
     const routeFill = flat(0x27e8e7, { transparent: true, opacity: 0.19, depthWrite: false });
     const routeGlow = flat(0x28cfcf, { transparent: true, opacity: 0.08, depthWrite: false, blending: THREE.AdditiveBlending });
     const routeEdge = flat(0x64fcdb, { transparent: true, opacity: 0.74, depthWrite: false });
+    const routeDashMat = flat(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false });
+    const altDashMat = flat(0xc99cff, { transparent: true, opacity: 0.56, depthWrite: false });
+    const altGlowMat = flat(0x9f6eff, { transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending });
+    const droneBeamMat = flat(0x4cf4ff, { transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
+    const droneCoreMat = flat(0xd4feff, { transparent: true, opacity: 0.95, depthWrite: false });
     const barrierBase = material(0x34304b);
     const barrierPaint = flat(0xf34b5b);
     const barrierWhite = flat(0xffceac);
@@ -532,26 +460,35 @@ function makeNavigation(scene) {
         return { mesh, max, count: 0 };
     }
 
-    function put(bucket, x, y, z, w, h, d, angle, roll = 0) {
+    function put(bucket, x, y, z, w, h, d, angle, roll = 0, pitch = 0) {
         if (bucket.count >= bucket.max) return;
         dummy.position.set(x, y, z);
         dummy.scale.set(w, h, d);
-        dummy.rotation.set(0, angle, roll, 'YXZ');
+        dummy.rotation.set(pitch, angle, roll, 'YXZ');
         dummy.updateMatrix();
         bucket.mesh.setMatrixAt(bucket.count++, dummy.matrix);
     }
 
-    const bands = pool(box, routeFill, 128);
-    const glows = pool(box, routeGlow, 128);
-    const edges = pool(box, routeEdge, 256);
+    const bands = pool(box, routeFill, 160);
+    const glows = pool(box, routeGlow, 160);
+    const edges = pool(box, routeEdge, 320);
+    const dashes = pool(box, routeDashMat, 360);
+    const altGlows = pool(box, altGlowMat, 128);
+    const altDashes = pool(box, altDashMat, 256);
+    const droneBeams = pool(box, droneBeamMat, 120);
+    const droneBeads = pool(box, droneCoreMat, 180);
     const arrows = pool(arrowGeometry, cyan, 768);
     const posts = pool(box, barrierBase, 128);
     const stripes = pool(box, barrierPaint, 256);
     const highlights = pool(box, barrierWhite, 256);
     const lamps = pool(box, barrierLight, 128);
-    const pools = [bands, glows, edges, arrows, posts, stripes, highlights, lamps];
+    const pools = [bands, glows, edges, dashes, altGlows, altDashes, droneBeams, droneBeads, arrows, posts, stripes, highlights, lamps];
     posts.mesh.renderOrder = 2;
     arrows.mesh.renderOrder = 5;
+    dashes.mesh.renderOrder = 4;
+    droneBeams.mesh.renderOrder = 5;
+    droneBeads.mesh.renderOrder = 6;
+
     const ring = new THREE.RingGeometry(3.12, 3.29, 52);
     ring.rotateX(-Math.PI / 2);
     const goal = new THREE.Group();
@@ -571,11 +508,65 @@ function makeNavigation(scene) {
     });
     addMesh(goal, beaconGeometry, beam, 0, 7.12, 0);
     const diamond = addMesh(goal, new THREE.OctahedronGeometry(0.65), cyan, 0, 3.05, 0);
+    const updateWaypoint = createWaypointMarker(scene);
 
     function update(state, time) {
         for (const bucket of pools) bucket.count = 0;
+        const isDrone = Boolean(state.isDrone);
         const route = state.route || [];
+        const altRoute = state.alternateRoute || [];
+        const veh = getVehicle(state.vehicleId);
+        const tint = new THREE.Color(veh.routeColor);
+        cyan.color.copy(tint);
+        routeEdge.color.copy(tint);
+        routeFill.color.copy(tint);
+        routeGlow.color.copy(tint);
+
+        // Alternate route (only draw dashes where it diverges from the primary route)
+        function onPrimary(px, pz) {
+            for (let j = 1; j < route.length; j++) {
+                const a = j === 1 ? { x: state.x, z: state.z } : route[j - 1];
+                const b = route[j];
+                const sx = b.x - a.x;
+                const sz = b.z - a.z;
+                const sq = sx * sx + sz * sz;
+                if (sq < 0.01) continue;
+                const t = THREE.MathUtils.clamp(((px - a.x) * sx + (pz - a.z) * sz) / sq, 0, 1);
+                if (Math.hypot(px - (a.x + sx * t), pz - (a.z + sz * t)) < 3.0) return true;
+            }
+            return false;
+        }
+        if (altRoute.length > 1) {
+            let altPrev = altRoute[0];
+            for (let i = 1; i < altRoute.length; i++) {
+                const point = altRoute[i];
+                const dx = point.x - altPrev.x;
+                const dz = point.z - altPrev.z;
+                const length = Math.hypot(dx, dz);
+                if (length >= 0.05) {
+                    const angle = Math.atan2(dx, -dz);
+                    const mx = (point.x + altPrev.x) / 2;
+                    const mz = (point.z + altPrev.z) / 2;
+                    const ay = isDrone ? Math.max(4, state.altitude - 0.6) : 0.055;
+                    if (!onPrimary(mx, mz)) {
+                        put(altGlows, mx, ay - 0.008, mz, isDrone ? 0.65 : 2.1, isDrone ? 0.14 : 0.01, length, -angle);
+                    }
+                    const dashFirst = (time * 3.2) % 6.0;
+                    for (let step = dashFirst; step <= length - 1.2; step += 6.0) {
+                        const p = step / length;
+                        const px = altPrev.x + dx * p;
+                        const pz = altPrev.z + dz * p;
+                        if (onPrimary(px, pz)) continue;
+                        put(altDashes, px, ay + 0.012, pz, isDrone ? 0.25 : 0.62, isDrone ? 0.12 : 0.014, 2.3, -angle);
+                    }
+                }
+                altPrev = point;
+            }
+        }
+
+        // Primary route (animated bands + flowing chevrons + glowing dashed core line)
         let previous = { x: state.x, z: state.z };
+        const flowSpeed = isDrone ? 14 : 6.4 + Math.min(8, Math.abs(state.speed || 0) * 0.45);
         for (const point of route) {
             const dx = point.x - previous.x;
             const dz = point.z - previous.z;
@@ -589,12 +580,28 @@ function makeNavigation(scene) {
             put(glows, x, 0.05, z, 5.1, 0.012, length, -angle);
             put(bands, x, 0.059, z, 3.31, 0.014, length, -angle);
             for (const side of [-1, 1]) {
-                put(edges, x + side * normalX * 1.62, 0.073, z + side * normalZ * 1.62, 0.071, 0.013, length, -angle);
+                put(edges, x + side * normalX * 1.62, 0.073, z + side * normalZ * 1.62, 0.075, 0.013, length, -angle);
             }
-            const first = 1.1 + (time * 2.1) % 5.2;
+            const first = 1.1 + (time * (flowSpeed * 0.45)) % 5.2;
             for (let step = first; step <= length - 0.78; step += 5.2) {
                 const progress = step / length;
                 put(arrows, previous.x + dx * progress, 0.092, previous.z + dz * progress, 1, 1, 1, -angle);
+            }
+            const dashFirst = (time * flowSpeed) % 4.0;
+            for (let step = dashFirst; step <= length - 0.8; step += 4.0) {
+                const progress = step / length;
+                put(dashes, previous.x + dx * progress, 0.086, previous.z + dz * progress, 0.22, 0.016, 1.4, -angle);
+            }
+
+            // Elevated drone vector beam linking drone straight along its air path
+            if (isDrone) {
+                const airY = Math.max(2.5, state.altitude || 9.5);
+                put(droneBeams, x, airY, z, 0.28, 0.12, length, -angle);
+                const beadFirst = (time * 16) % 7.5;
+                for (let step = beadFirst; step <= length - 0.5; step += 7.5) {
+                    const p = step / length;
+                    put(droneBeads, previous.x + dx * p, airY + 0.05, previous.z + dz * p, 0.52, 0.22, 1.35, -angle);
+                }
             }
             previous = point;
         }
@@ -627,9 +634,10 @@ function makeNavigation(scene) {
             const phase = (time * 0.6) % 1;
             pulseRing.scale.setScalar(1 + phase * 0.55);
             hub.opacity = (1 - phase) * 0.54;
-            diamond.position.y = 3.05 + Math.sin(time * 2.4) * 0.34;
+            diamond.position.y = (isDrone ? Math.max(3.2, state.altitude || 9.5) : 3.05) + Math.sin(time * 2.4) * 0.34;
             diamond.rotation.y = time * 0.97;
         }
+        updateWaypoint(state.waypoint, time, isDrone ? Math.max(2, (state.altitude || 9.5) - 2.4) : 0);
     }
 
     return update;
@@ -684,7 +692,8 @@ export function createCity(container) {
     const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 1100);
     const sky = makeSky(scene);
 
-    scene.add(new THREE.HemisphereLight(0xffdac7, 0x594a88, 2.0));
+    const hemiLight = new THREE.HemisphereLight(0xffdac7, 0x594a88, 2.0);
+    scene.add(hemiLight);
     const sunlight = new THREE.DirectionalLight(0xffb779, 2.25);
     sunlight.position.set(13, 31, -103);
     scene.add(sunlight);
@@ -693,12 +702,36 @@ export function createCity(container) {
     scene.add(bounce);
 
     makeWorld(scene);
-    const { root, shell, wheels } = makeCar(scene);
+    const trafficPool = createTrafficPool(scene, 0.04);
+    const vehicleCache = new Map();
+    function getRig(id) {
+        const key = id || 'compact';
+        if (!vehicleCache.has(key)) {
+            const rig = createVehicleMesh(key);
+            rig.root.visible = false;
+            scene.add(rig.root);
+            vehicleCache.set(key, rig);
+        }
+        return vehicleCache.get(key);
+    }
+    let activeRig = getRig('compact');
+    activeRig.root.visible = true;
+    const effects = createEffects(scene);
+    const cameraRig = createCameraRig();
     const updateNavigation = makeNavigation(scene);
+    const raycaster = new THREE.Raycaster();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPoint = new THREE.Vector3();
+    const pointer = new THREE.Vector2();
     const focus = new THREE.Vector3();
     const target = new THREE.Vector3();
     const cameraTarget = new THREE.Vector3();
     let lastHeading;
+    let lastEventSeq = 0;
+    let overview = false;
+    let cameraMode = 'chase';
+    let timeMode = 'sunset';
+    let nightFactor = LIGHTING_PRESETS.sunset.nightFactor;
     let time = 0;
     let width = 0;
     let height = 0;
@@ -721,6 +754,35 @@ export function createCity(container) {
         fastTime = 0;
     }
 
+    function setOverview(on) {
+        overview = Boolean(on);
+        cameraMode = overview ? 'overview' : 'chase';
+    }
+
+    function cycleCamera() {
+        const modes = ['chase', 'close', 'overview'];
+        cameraMode = modes[(modes.indexOf(cameraMode) + 1) % modes.length];
+        overview = cameraMode === 'overview';
+        return cameraMode;
+    }
+
+    function cycleTimeOfDay() {
+        timeMode = TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length];
+        const preset = applyLightingPreset(timeMode, { scene, hemi: hemiLight, sun: sunlight, bounce, sky });
+        nightFactor = preset.nightFactor;
+        return timeMode;
+    }
+
+    function screenToWorld(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return null;
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        if (!raycaster.ray.intersectPlane(groundPlane, hitPoint)) return null;
+        return { x: hitPoint.x, z: hitPoint.z };
+    }
+
     function render(state, dt = 0) {
         const nextWidth = Math.max(1, container.clientWidth || window.innerWidth);
         const nextHeight = Math.max(1, container.clientHeight || window.innerHeight);
@@ -728,47 +790,159 @@ export function createCity(container) {
             width = nextWidth;
             height = nextHeight;
             camera.aspect = width / height;
-            camera.fov = width / height < 0.9 ? 65 : 54;
             camera.updateProjectionMatrix();
             renderer.setSize(width, height, false);
         }
         const step = Math.min(Math.max(dt, 0), 0.1);
         updateResolution(step);
         time += step;
+
+        // Instant cached vehicle mesh switching
+        const desiredVehicle = state.vehicleId || 'compact';
+        if (activeRig.id !== desiredVehicle) {
+            activeRig.root.visible = false;
+            activeRig = getRig(desiredVehicle);
+            activeRig.root.visible = true;
+        }
+
         const heading = state.heading || 0;
         const velocity = state.speed || 0;
+        const isDrone = Boolean(state.isDrone);
+        const altitude = state.altitude || 0;
         const directionX = Math.sin(heading);
         const directionZ = -Math.cos(heading);
-        root.position.set(state.x, 0, state.z);
-        root.rotation.y = -heading;
-        shell.position.y = Math.abs(velocity) > 0.03 ? Math.sin(time * 22) * 0.018 : 0;
-        const turn = lastHeading === undefined ? 0 : Math.atan2(Math.sin(heading - lastHeading), Math.cos(heading - lastHeading));
-        shell.rotation.z = THREE.MathUtils.lerp(shell.rotation.z, THREE.MathUtils.clamp(turn * 1.4, -0.12, 0.12), 0.16);
-        for (const wheel of wheels) wheel.rotation.x -= velocity * step / 0.46;
+        const rightX = Math.cos(heading);
+        const rightZ = Math.sin(heading);
+        const lane = isDrone ? 0 : (state.laneOffset || 0);
+        const vx = state.x + (state.visualOffsetX || 0) + rightX * lane;
+        const vz = state.z + (state.visualOffsetZ || 0) + rightZ * lane;
 
-        const trailingDistance = 11.1 + Math.min(Math.abs(velocity) * 0.032, 2.2);
-        cameraTarget.set(state.x - directionX * trailingDistance, 4.68, state.z - directionZ * trailingDistance);
-        target.set(state.x + directionX * 16.9, 1.26, state.z + directionZ * 16.9);
-        if (lastHeading === undefined || camera.position.distanceTo(cameraTarget) > 43) {
+        activeRig.root.position.set(vx, 0, vz);
+        activeRig.root.rotation.y = -heading;
+        const hoverBob = isDrone ? Math.sin(time * 4.4) * 0.24 : (Math.abs(velocity) > 0.03 ? Math.sin(time * 22) * 0.018 : 0);
+        activeRig.shell.position.y = altitude + hoverBob;
+
+        const turn = lastHeading === undefined ? 0 : Math.atan2(Math.sin(heading - lastHeading), Math.cos(heading - lastHeading));
+        const targetRoll = state.bank !== undefined ? state.bank : THREE.MathUtils.clamp(turn * 1.4, -0.14, 0.14);
+        const targetPitch = state.pitch !== undefined ? -state.pitch : 0;
+        const ease = step > 0 ? 1 - Math.exp(-step * 11) : 1;
+        activeRig.shell.rotation.z = THREE.MathUtils.lerp(activeRig.shell.rotation.z, -targetRoll, ease);
+        activeRig.shell.rotation.x = THREE.MathUtils.lerp(activeRig.shell.rotation.x, targetPitch, ease);
+
+        const shadowScale = isDrone ? Math.max(0.55, 1.0 - altitude * 0.025) : 1.0;
+        activeRig.groundShadow.scale.set(
+            (isDrone ? 2.1 : activeRig.id === 'suv' ? 1.98 : activeRig.id === 'sports' ? 1.88 : 1.7) * shadowScale,
+            (isDrone ? 2.1 : activeRig.id === 'suv' ? 3.62 : activeRig.id === 'sports' ? 3.45 : 3.23) * shadowScale,
+            1
+        );
+        if (activeRig.groundShadow.material) {
+            activeRig.groundShadow.material.opacity = isDrone ? Math.max(0.14, 0.34 - altitude * 0.01) : 0.38;
+        }
+
+        for (const wheel of activeRig.wheels) wheel.rotation.x -= velocity * step / (activeRig.wheelRadius || 0.46);
+        for (const pivot of activeRig.frontPivots) pivot.rotation.y = -(state.steerAngle || 0);
+        for (const rotor of activeRig.rotors) {
+            const spinDir = rotor.userData.spinDir || 1;
+            rotor.rotation.y += step * (state.boosting ? 46 : 32) * spinDir;
+        }
+        activeRig.setEffects({
+            brake: state.brakeAmount || 0,
+            boost: state.boosting ? 1 : 0,
+            reverse: Boolean(state.reversing),
+            night: nightFactor,
+            time,
+            speed: velocity,
+        });
+
+        // Update living AI traffic + flashing red/blue Police Interceptor
+        trafficPool.update(state.traffic || [], state.police || null, time);
+
+        // Handle gameplay VFX events
+        if (state.event && state.event.seq !== lastEventSeq) {
+            lastEventSeq = state.event.seq;
+            const ex = state.event.x ?? vx;
+            const ez = state.event.z ?? vz;
+            const hex = new THREE.Color(getVehicle(desiredVehicle).glow).getHex();
+            if (state.event.type === 'reroute') {
+                effects.pulseRing({ x: vx, y: altitude + 0.16, z: vz, from: 1.5, to: 8.5, life: 0.5, hex });
+                effects.burst({ x: vx, y: altitude + 0.5, z: vz, count: 10, speed: 6, up: 2.5, hex, life: 0.4 });
+                cameraRig.kick(0.18);
+            } else if (state.event.type === 'impact') {
+                effects.burst({ x: ex, y: 0.85, z: ez, count: 20, speed: 9.5, up: 5.0, hex: 0xffc861, life: 0.42, size: 0.22 });
+                effects.pulseRing({ x: ex, y: 0.25, z: ez, from: 0.8, to: 6.2, life: 0.35, hex: 0xff704d });
+                cameraRig.kick(0.55);
+            } else if (state.event.type === 'waypoint') {
+                effects.pulseRing({ x: ex, y: 0.2, z: ez, from: 1.6, to: 11, life: 0.65, hex: 0xc89bff });
+                effects.burst({ x: ex, y: 0.8, z: ez, count: 14, speed: 7, up: 4.5, hex: 0xd9a8ff, life: 0.55 });
+                cameraRig.kick(0.22);
+            } else if (state.event.type === 'vehicle') {
+                effects.pulseRing({ x: vx, y: altitude + 0.3, z: vz, from: 1.0, to: 9.5, life: 0.55, hex });
+                effects.burst({ x: vx, y: altitude + 0.8, z: vz, count: 22, speed: 8.5, up: 4, hex, life: 0.5 });
+                cameraRig.kick(0.38);
+            } else if (state.event.type === 'boost') {
+                effects.pulseRing({ x: vx, y: altitude + 0.18, z: vz, from: 1.2, to: 6.5, life: 0.36, hex });
+                cameraRig.kick(0.3);
+            } else if (state.event.type === 'delivered') {
+                effects.pulseRing({ x: ex, y: 0.22, z: ez, from: 2.0, to: 18, life: 0.9, hex: 0xffda4b });
+                effects.confetti({ x: ex, y: 2.4, z: ez, count: 40 });
+                cameraRig.kick(0.5);
+            }
+        }
+
+        effects.updateDroneTelemetry({
+            active: isDrone, x: vx, z: vz, altitude: altitude + hoverBob, groundY: 0.06, time, boosting: state.boosting,
+        });
+        effects.emitVehicleTrails({
+            dt: step, x: vx, z: vz, heading, speed: velocity, altitude: altitude + hoverBob,
+            isDrone, boosting: state.boosting, drifting: state.drifting, brake: state.brakeAmount || 0,
+            wheelOffsets: activeRig.rearPositions, groundY: 0.05,
+            accentHex: new THREE.Color(getVehicle(desiredVehicle).glow).getHex(),
+        });
+        effects.update(step);
+
+        // Dynamic camera polish (Chase / Close / Overview + drift whip + micro-shake)
+        cameraRig.updateFov(camera, {
+            aspect: width / height, speed: velocity, boosting: state.boosting, isDrone, overview, cameraMode, step,
+        });
+        const speedZoom = Math.min(Math.abs(velocity) * 0.095, 4.2) + (state.boosting ? 2.2 : 0);
+        if (cameraMode === 'overview') {
+            cameraTarget.set(vx - directionX * 36, 62, vz - directionZ * 36);
+            target.set(vx + directionX * 26, 0, vz + directionZ * 26);
+        } else if (isDrone) {
+            const trailDist = (cameraMode === 'close' ? 11.5 : 16.5) + speedZoom;
+            cameraTarget.set(vx - directionX * trailDist, altitude + (cameraMode === 'close' ? 5.2 : 9.4), vz - directionZ * trailDist);
+            target.set(vx + directionX * 22, Math.max(0.5, altitude - 2.0), vz + directionZ * 22);
+        } else if (cameraMode === 'close') {
+            const trailDist = 7.2 + speedZoom * 0.35;
+            cameraTarget.set(vx - directionX * trailDist, 2.75, vz - directionZ * trailDist);
+            target.set(vx + directionX * 18, 1.05, vz + directionZ * 18);
+        } else {
+            const trailingDistance = 10.9 + speedZoom;
+            cameraTarget.set(vx - directionX * trailingDistance, 4.55 + speedZoom * 0.16, vz - directionZ * trailingDistance);
+            target.set(vx + directionX * 17.5, 1.25, vz + directionZ * 17.5);
+        }
+
+        if (lastHeading === undefined || camera.position.distanceTo(cameraTarget) > 65) {
             camera.position.copy(cameraTarget);
             focus.copy(target);
         } else {
-            camera.position.lerp(cameraTarget, 1 - Math.exp(-step * 10));
-            focus.lerp(target, 1 - Math.exp(-step * 10));
+            camera.position.lerp(cameraTarget, 1 - Math.exp(-step * (cameraMode === 'overview' ? 5.5 : 9.5)));
+            focus.lerp(target, 1 - Math.exp(-step * (cameraMode === 'overview' ? 6.5 : 10.5)));
         }
-        protectCamera(camera, state.x, state.z);
+        if (!isDrone && cameraMode !== 'overview') protectCamera(camera, vx, vz);
+        cameraRig.applyShake(camera, step, time);
         lastHeading = heading;
         camera.up.copy(UP);
         camera.lookAt(focus);
         sky.position.copy(camera.position);
-        updateNavigation(state, time);
+        updateNavigation({ ...state, x: vx, z: vz }, time);
         renderer.render(scene, camera);
     }
 
     function dispose() {
         const disposed = new Set();
         scene.traverse(object => {
-            for (const resource of [object.geometry, object.material?.map, object.material]) {
+            for (const resource of [object.geometry, object.material, ...(object.material?.map && !object.material.blending ? [object.material.map] : [])]) {
                 if (!resource || disposed.has(resource)) continue;
                 resource.dispose();
                 disposed.add(resource);
@@ -778,5 +952,5 @@ export function createCity(container) {
         canvas.remove();
     }
 
-    return { render, dispose };
+    return { render, dispose, setOverview, cycleCamera, cycleTimeOfDay, screenToWorld };
 }

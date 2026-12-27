@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111019">
-  <meta name="description" content="Race a dying GPS to the drop point in Signal Run, a real-time city driving game.">
+  <meta name="description" content="Free-roam 3D driving game with advisory Google Maps GPS routing, distinct vehicle physics, traffic, police pursuit, and courier drone flight.">
   <title>Signal Run</title>
-  <meta property="og:title" content="Signal Run · 3D navigation game">
-  <meta property="og:description" content="Make five deliveries through a coastal city. Choose your turns, dodge road closures and find your way when GPS goes dark.">
+  <meta property="og:title" content="Signal Run · 3D free-roam GPS game">
+  <meta property="og:description" content="Drive anywhere with an advisory Google Maps route, distinct cars, drift physics, living traffic, wanted stars, and a 12.5 Hz courier drone.">
   <meta property="og:image" content="https://chirayukapoor5.github.io/Perception-To-Risk-Pipeline-For-Autonomous-Manoeuvring/game/signal-run.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2315111d'/%3E%3Cpath fill='%23ffda4b' d='M5 22h4v4H5zm9-6h4v10h-4zm9-8h4v18h-4z'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,6 +19,7 @@
 <body data-screen="menu">
   <div id="world" aria-hidden="true"></div>
   <div class="world-shade" aria-hidden="true"></div>
+  <div class="speed-fx" id="speedFx" aria-hidden="true"></div>
   <header class="topbar">
     <a class="wordmark" href="./" aria-label="Signal Run home"><span class="signal-mark" aria-hidden="true"><i></i><i></i><i></i></span> SIGNAL<span class="accent">/</span>RUN</a>
     <div class="top-actions">
@@ -31,46 +32,117 @@
   <main class="menu" id="menu">
     <div class="menu-content">
       <h1 aria-label="Signal Run"><span>SIGNAL</span><span>RUN<span class="title-mark" aria-hidden="true">///</span></span></h1>
-      <p class="mission">Beat the clock to the drop. The car drives itself. Queue turns before each intersection.</p>
+      <p class="mission">Free-roam anywhere in the city. The blue Google Maps line is only a guide — drive your own way, drift corners, dodge traffic, or launch the drone.</p>
       <div class="level-picker">
-        <div class="level-caption"><span>SELECT ROUTE</span><span id="levelStars" class="level-stars" aria-label="No stars earned">☆☆☆</span></div>
+        <div class="level-caption"><span>SELECT DROP</span><span id="levelStars" class="level-stars" aria-label="No stars earned">☆☆☆</span></div>
         <div class="level-options" id="levelOptions" aria-label="Select route"></div>
         <p id="levelBrief" class="level-brief"></p>
       </div>
-      <button id="start" class="primary" type="button"><span>START RUN</span><span aria-hidden="true">→</span></button>
+      <div class="vehicle-picker" aria-label="Select vehicle">
+        <div class="level-caption"><span>SELECT VEHICLE</span><span id="vehicleCompat" class="vehicle-compat"></span></div>
+        <div class="vehicle-options" id="vehicleOptions"></div>
+      </div>
+      <div class="menu-buttons">
+        <button id="start" class="primary" type="button"><span>START RUN</span><span aria-hidden="true">→</span></button>
+        <button id="freeRoamBtn" class="secondary free-roam-btn" type="button">FREE ROAM</button>
+      </div>
     </div>
   </main>
 
   <footer class="menu-footer">
-    <span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> <span>or WASD to steer</span></span>
-    <span><kbd>SPACE</kbd> <span>to start</span></span>
-    <span class="touch-tip">Tap arrows or the route map to steer</span>
+    <span><kbd>WASD</kbd> <span>drive</span></span>
+    <span><kbd>SPACE</kbd> <span>drift</span></span>
+    <span><kbd>SHIFT</kbd> <span>nitro</span></span>
+    <span><kbd>1</kbd>-<kbd>4</kbd> <span>cars</span></span>
+    <span><kbd>V</kbd> <span>drone</span></span>
+    <span><kbd>C</kbd> <span>cam</span></span>
+    <span><kbd>L</kbd> <span>night/day</span></span>
+    <span><kbd>H</kbd> <span>horn</span></span>
+    <span class="touch-tip">Free-roam anywhere · blue line is GPS suggestion</span>
   </footer>
 
   <section class="hud" id="hud" aria-label="Driving controls" hidden>
-    <div class="run-label"><span id="hudLevel"></span><strong id="hudName"></strong></div>
-    <div class="navigation" id="navigation">
+    <div class="run-label">
+      <span id="hudLevel"></span>
+      <strong id="hudName"></strong>
+      <div class="hud-meta">
+        <span class="badge-pill" id="hudVehicle">Compact</span>
+        <span class="badge-pill hz-pill" id="hudRerouteHz">GPS 2.9 Hz</span>
+        <span class="badge-pill surface-pill" id="hudSurface" hidden>OFF-ROAD</span>
+      </div>
+    </div>
+
+    <div class="navigation gmaps" id="navigation">
       <div class="nav-icon" id="navIcon" aria-hidden="true">↑</div>
-      <div class="nav-text"><strong id="navInstruction"></strong><span id="navDistance"></span></div>
+      <div class="nav-text">
+        <strong id="navInstruction"></strong>
+        <span id="navDistance"></span>
+      </div>
     </div>
-    <div class="run-tools">
-      <div class="clock" id="clock"><span>TIME LEFT</span><strong id="timeLeft">0:00</strong></div>
-      <button class="icon-button" id="pause" aria-label="Pause run" title="Pause (P)" type="button">Ⅱ</button>
+
+    <div class="run-tools-wrap">
+      <div class="run-tools">
+        <div class="clock eta-box" id="etaBox"><span id="etaClock">ETA</span><strong id="eta">0:00</strong></div>
+        <div class="clock" id="clock"><span id="clockLabel">TIME LEFT</span><strong id="timeLeft">0:00</strong></div>
+        <button class="icon-button" id="pause" aria-label="Pause run" title="Pause (P)" type="button">Ⅱ</button>
+      </div>
+      <div class="wanted-bar" id="wantedBar" aria-label="Wanted level" hidden>
+        <span id="wantedStars">☆☆☆</span>
+        <span class="wanted-tag">PURSUIT</span>
+      </div>
     </div>
+
     <div class="notice-wrap" role="status"><div id="notice"></div></div>
-    <div class="speed"><strong id="speed">0</strong><span>KM/H</span></div>
-    <div class="steering" aria-label="Steering">
-      <button type="button" data-turn="left" aria-label="Turn left"><b>←</b><span>LEFT</span></button>
-      <button type="button" data-turn="straight" aria-label="Go straight"><b>↑</b><span>STRAIGHT</span></button>
-      <button type="button" data-turn="right" aria-label="Turn right"><b>→</b><span>RIGHT</span></button>
-      <button type="button" data-turn="back" aria-label="Make a U-turn"><b>↶</b><span>U-TURN</span></button>
+    <div class="combo-wrap" aria-live="polite"><div id="comboPopup"></div></div>
+
+    <div class="speed">
+      <div class="speed-row">
+        <strong id="speed">0</strong>
+        <div class="speed-unit">
+          <span class="gear-badge" id="gearBadge">N</span>
+          <span>KM/H</span>
+        </div>
+      </div>
+      <div class="energy-wrap" title="Nitro / Battery (Shift)">
+        <div class="energy-track"><i id="energyFill"></i></div>
+        <span id="energyLabel">NITRO</span>
+      </div>
+      <div class="left-tools">
+        <button class="mini-btn" id="boostBtn" type="button" aria-pressed="false" title="Hold Shift for nitro">NITRO</button>
+        <button class="mini-btn" id="driftBtn" type="button" aria-pressed="false" title="Hold Space to drift">DRIFT</button>
+        <button class="mini-btn" id="hornBtn" type="button" title="Horn (H)">HORN</button>
+        <button class="mini-btn" id="camBtn" type="button" title="Cycle camera (C)">CAM <kbd>C</kbd></button>
+        <button class="mini-btn" id="skyBtn" type="button" title="Sunset / Night / Day (L)">SUNSET</button>
+      </div>
+    </div>
+
+    <div class="controls-stack">
+      <div class="quick-bar" aria-label="Quick vehicle and route switch">
+        <div class="vehicle-chips" id="hudVehicles"></div>
+        <button class="chip-btn drone-btn" id="droneToggle" type="button" aria-pressed="false" title="Toggle Drone Mode (V)">DRONE <kbd>V</kbd></button>
+        <button class="chip-btn" id="swapRoute" type="button" title="Show alternate Google Maps route (Tab)">ALT <kbd>TAB</kbd></button>
+        <button class="chip-btn" id="autoBtn" type="button" aria-pressed="false" title="Optional GPS Auto-Drive (G)">GPS AUTO <kbd>G</kbd></button>
+        <button class="chip-btn" id="clearVia" type="button" title="Clear Waypoint (X)" hidden>CLEAR VIA</button>
+      </div>
+      <div class="steering" aria-label="Driving controls">
+        <button type="button" data-control="left" aria-label="Steer left"><b>←</b><span>LEFT</span></button>
+        <button type="button" data-control="right" aria-label="Steer right"><b>→</b><span>RIGHT</span></button>
+        <button type="button" data-control="brake" aria-label="Brake or reverse"><b>↓</b><span>BRAKE</span></button>
+        <button type="button" data-control="gas" aria-label="Accelerate"><b>↑</b><span>GAS</span></button>
+      </div>
     </div>
   </section>
 
-  <aside class="map" id="map" aria-label="Route map" hidden>
-    <div class="map-heading"><span>ROUTE MAP</span><span id="gpsStatus"><i></i> GPS</span></div>
-    <canvas id="minimap" width="360" height="360" aria-label="Map of the route. Tap the map to steer."></canvas>
-    <div class="map-footer"><span id="remaining"></span><span>TAP TO STEER</span></div>
+  <aside class="map" id="map" aria-label="Google Maps route radar" hidden>
+    <div class="map-heading">
+      <span>GPS RADAR</span>
+      <div class="map-actions">
+        <button class="map-mode-btn" id="mapPinMode" type="button" aria-pressed="false" title="Switch map tap between Waypoint and Destination">VIA</button>
+        <span id="gpsStatus"><i></i> GPS</span>
+      </div>
+    </div>
+    <canvas id="minimap" width="360" height="360" aria-label="Interactive free-roam radar showing advisory blue GPS route, traffic, patrol units, and drop pin."></canvas>
+    <div class="map-footer"><span id="remaining"></span><span id="mapHint">CLICK: VIA · SHIFT: GOAL</span></div>
   </aside>
 
   <div class="dialog-backdrop" id="dialogBackdrop" hidden>

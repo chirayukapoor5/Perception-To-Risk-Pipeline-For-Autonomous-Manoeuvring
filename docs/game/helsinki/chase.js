@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { makeCar, makeSky } from '../city.js';
+import { makeSky } from '../city.js';
+import { createVehicleMesh } from '../vehicle-meshes.js';
+import { createEffects, createWaypointMarker, createCameraRig, createTrafficPool, applyLightingPreset, TIME_MODES, LIGHTING_PRESETS } from '../effects.js';
+import { getVehicle } from '../vehicles.js';
 import { pointHash, outline, quad, batch, geometry, fillPolygon, ribbon, pointInPolygon } from './view.js';
 
 const CELL = 140;
@@ -456,9 +459,22 @@ function navigation(scene) {
   const arrowShape = new THREE.ShapeGeometry(chevron);
   arrowShape.rotateX(-Math.PI / 2);
   const groundShape = new THREE.BoxGeometry(1, 0.008, 1);
-  const stripes = pool(groundShape, flat(MINT, { transparent: true, opacity: 0.63, depthWrite: false }), 240, 1);
-  const bands = pool(groundShape, flat(0x4df2cf, { transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }), 120, 0);
-  const arrows = pool(arrowShape, flat(0xafffee), 64, 2);
+  const stripeMat = flat(MINT, { transparent: true, opacity: 0.68, depthWrite: false });
+  const bandMat = flat(0x4df2cf, { transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending });
+  const arrowMat = flat(0xafffee);
+  const dashMat = flat(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false });
+  const altGlowMat = flat(0xa374ff, { transparent: true, opacity: 0.14, depthWrite: false, blending: THREE.AdditiveBlending });
+  const altDashMat = flat(0xc99cff, { transparent: true, opacity: 0.65, depthWrite: false });
+  const droneBeamMat = flat(0x40f3ff, { transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
+  const droneBeadMat = flat(0xdcfdff, { transparent: true, opacity: 0.95, depthWrite: false });
+  const stripes = pool(groundShape, stripeMat, 280, 1);
+  const bands = pool(groundShape, bandMat, 140, 0);
+  const dashes = pool(groundShape, dashMat, 260, 2);
+  const altGlows = pool(groundShape, altGlowMat, 140, 0);
+  const altDashes = pool(groundShape, altDashMat, 260, 1);
+  const droneBeams = pool(new THREE.BoxGeometry(1, 0.14, 1), droneBeamMat, 96, 4);
+  const droneBeads = pool(new THREE.BoxGeometry(1, 0.24, 1), droneBeadMat, 140, 5);
+  const arrows = pool(arrowShape, arrowMat, 80, 3);
   const dummy = new THREE.Object3D();
   const goal = new THREE.Group();
   scene.add(goal);
@@ -466,7 +482,7 @@ function navigation(scene) {
   function put(mesh, x, y, z, width, length, angle) {
     if (mesh.count >= mesh.instanceMatrix.count) return;
     dummy.position.set(x, y, z);
-    dummy.rotation.y = angle;
+    dummy.rotation.set(0, angle, 0);
     dummy.scale.set(width, 1, length);
     dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count++, dummy.matrix);
@@ -499,13 +515,77 @@ function navigation(scene) {
   const pin = marker(new THREE.OctahedronGeometry(0.63), core, 3.2);
   const edge = new THREE.LineSegments(new THREE.EdgesGeometry(pin.geometry), new THREE.LineBasicMaterial({ color: 0xffe6cc }));
   pin.add(edge);
+  const updateWaypoint = createWaypointMarker(scene);
 
   return (state, time) => {
-    bands.count = stripes.count = arrows.count = 0;
+    bands.count = stripes.count = dashes.count = altGlows.count = altDashes.count = droneBeams.count = droneBeads.count = arrows.count = 0;
+    const isDrone = Boolean(state.isDrone);
+    const veh = getVehicle(state.vehicleId);
+    const tint = new THREE.Color(veh.routeColor);
+    stripeMat.color.copy(tint);
+    bandMat.color.copy(tint);
+    arrowMat.color.copy(tint).lerp(new THREE.Color(0xffffff), 0.3);
+
+    // Alternate street/air route preview ribbon (skip segments overlapping primary route)
     const route = state.route || [];
+    function onPrimary(px, pz) {
+      for (let j = 1; j < route.length; j++) {
+        const a = j === 1 ? state.position : route[j - 1];
+        const b = route[j];
+        const sx = b[0] - a[0];
+        const sz = b[1] - a[1];
+        const sq = sx * sx + sz * sz;
+        if (sq < 0.01) continue;
+        const t = clamp(((px - a[0]) * sx + (pz - a[1]) * sz) / sq, 0, 1);
+        if (Math.hypot(px - (a[0] + sx * t), pz - (a[1] + sz * t)) < 2.6) return true;
+      }
+      return false;
+    }
+    const altRoute = state.alternateRoute || [];
+    if (altRoute.length > 1) {
+      let altLast = altRoute[0];
+      let altTraveled = 0;
+      let nextDash = (time * 3.5) % 6.2;
+      for (let i = 1; i < altRoute.length; i++) {
+        const pt = altRoute[i];
+        const dx = pt[0] - altLast[0];
+        const dz = pt[1] - altLast[1];
+        const len = Math.hypot(dx, dz);
+        if (len >= 0.08) {
+          const ux = dx / len;
+          const uz = dz / len;
+          const ang = Math.atan2(-dx, -dz);
+          const draw = Math.min(len, 220 - altTraveled);
+          const mx = altLast[0] + ux * draw * 0.5;
+          const mz = altLast[1] + uz * draw * 0.5;
+          const ay = isDrone ? Math.max(4, (state.altitude || 19) - 1.2) : 0.068;
+          if (!onPrimary(mx, mz)) {
+            put(altGlows, mx, ay - 0.004, mz, isDrone ? 0.55 : 1.3, draw, ang);
+          }
+          while (nextDash < altTraveled + draw) {
+            const off = nextDash - altTraveled;
+            if (off > 0.3 && draw - off > 0.3) {
+              const px = altLast[0] + ux * off;
+              const pz = altLast[1] + uz * off;
+              if (!onPrimary(px, pz)) {
+                put(altDashes, px, ay + 0.008, pz, isDrone ? 0.25 : 0.48, 2.3, ang);
+              }
+            }
+            nextDash += 6.2;
+          }
+          altTraveled += draw;
+          if (altTraveled >= 220) break;
+        }
+        altLast = pt;
+      }
+    }
     let last = state.position;
     let traveled = 0;
-    let nextArrow = 4.0 + (time * 2.3) % 5.3;
+    const flowSpeed = isDrone ? 16 : 6.0 + Math.min(10, Math.abs(state.speed || 0) * 0.35);
+    let nextArrow = 4.0 + (time * flowSpeed * 0.45) % 5.3;
+    let nextDash = (time * flowSpeed) % 4.0;
+    let nextBead = (time * 18) % 9.0;
+    const maxDraw = isDrone ? 340 : 210;
     for (const point of route) {
       const dx = point[0] - last[0];
       const dz = point[1] - last[1];
@@ -514,32 +594,49 @@ function navigation(scene) {
       const ux = dx / length;
       const uz = dz / length;
       const angle = Math.atan2(-dx, -dz);
-      const draw = Math.min(length, 175 - traveled);
+      const draw = Math.min(length, maxDraw - traveled);
       const x = last[0] + ux * draw / 2;
       const z = last[1] + uz * draw / 2;
       const y = 0.076;
       put(bands, x, y, z, 1.5, draw + 0.06, angle);
-      put(stripes, x - uz * 0.75, y + 0.006, z + ux * 0.75, 0.045, draw + 0.08, angle);
-      put(stripes, x + uz * 0.75, y + 0.006, z - ux * 0.75, 0.045, draw + 0.08, angle);
+      put(stripes, x - uz * 0.75, y + 0.006, z + ux * 0.75, 0.048, draw + 0.08, angle);
+      put(stripes, x + uz * 0.75, y + 0.006, z - ux * 0.75, 0.048, draw + 0.08, angle);
       while (nextArrow < traveled + draw) {
         const offset = nextArrow - traveled;
         if (offset > 0.2 && length - offset > 0.2) put(arrows, last[0] + ux * offset, y + 0.016, last[1] + uz * offset, 1, 1, angle);
         nextArrow += 5.3;
       }
+      while (nextDash < traveled + draw) {
+        const offset = nextDash - traveled;
+        if (offset > 0.2 && length - offset > 0.2) put(dashes, last[0] + ux * offset, y + 0.012, last[1] + uz * offset, 0.16, 1.4, angle);
+        nextDash += 4.0;
+      }
+      if (isDrone) {
+        const airY = Math.max(4, state.altitude || 19);
+        put(droneBeams, x, airY, z, 0.34, draw + 0.08, angle);
+        while (nextBead < traveled + draw) {
+          const offset = nextBead - traveled;
+          if (offset > 0.3 && length - offset > 0.3) put(droneBeads, last[0] + ux * offset, airY + 0.06, last[1] + uz * offset, 0.58, 1.6, angle);
+          nextBead += 9.0;
+        }
+      }
       last = point;
       traveled += length;
-      if (traveled >= 175) break;
+      if (traveled >= maxDraw) break;
     }
-    for (const mesh of [bands, stripes, arrows]) mesh.instanceMatrix.needsUpdate = mesh.count > 0;
+    for (const mesh of [bands, stripes, dashes, altGlows, altDashes, droneBeams, droneBeads, arrows]) {
+      mesh.instanceMatrix.needsUpdate = mesh.count > 0;
+    }
     goal.visible = Boolean(state.goal);
     if (state.goal) {
       goal.position.set(state.goal[0], 0, state.goal[1]);
       const phase = (time * 0.74) % 1;
       pulse.scale.setScalar(1 + phase * 0.64);
       pulse.material.opacity = (1 - phase) * 0.77;
-      pin.position.y = 3.2 + Math.sin(time * 2.9) * 0.25;
+      pin.position.y = (isDrone ? Math.max(4.5, state.altitude || 19) : 3.2) + Math.sin(time * 2.9) * 0.25;
       pin.rotation.y = time * 0.84;
     }
+    updateWaypoint(state.waypoint, time, isDrone ? Math.max(3, (state.altitude || 19) - 2.5) : 0);
   };
 }
 
@@ -580,7 +677,8 @@ export function createChase(container, data) {
   const camera = new THREE.PerspectiveCamera(54, 1, 0.1, 440);
   const sky = makeSky(scene, 425);
   sky.renderOrder = 10;
-  scene.add(new THREE.HemisphereLight(0xffe2ce, 0x6a587c, 2.1));
+  const hemiLight = new THREE.HemisphereLight(0xffe2ce, 0x6a587c, 2.1);
+  scene.add(hemiLight);
   const sunlight = new THREE.DirectionalLight(0xffb780, 2.25);
   sunlight.position.set(13, 31, -103);
   scene.add(sunlight);
@@ -595,8 +693,27 @@ export function createChase(container, data) {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   buildStreets(scene, data, city.blocked);
-  const { root, shell, wheels } = makeCar(scene);
+  const trafficPool = createTrafficPool(scene, 0.055);
+  const vehicleCache = new Map();
+  function getRig(id) {
+    const keyId = id || 'compact';
+    if (!vehicleCache.has(keyId)) {
+      const rig = createVehicleMesh(keyId);
+      rig.root.visible = false;
+      scene.add(rig.root);
+      vehicleCache.set(keyId, rig);
+    }
+    return vehicleCache.get(keyId);
+  }
+  let activeRig = getRig('compact');
+  activeRig.root.visible = true;
+  const effects = createEffects(scene);
+  const cameraRig = createCameraRig();
   const updateRoute = navigation(scene);
+  const raycaster = new THREE.Raycaster();
+  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hitPoint = new THREE.Vector3();
+  const pointer = new THREE.Vector2();
 
   const desired = new THREE.Vector3();
   const focus = new THREE.Vector3();
@@ -604,11 +721,45 @@ export function createChase(container, data) {
   let height = 0;
   let angle;
   let lastHeading;
+  let lastEventSeq = 0;
+  let overview = false;
+  let cameraMode = 'chase';
+  let timeMode = 'sunset';
+  let nightFactor = LIGHTING_PRESETS.sunset.nightFactor;
   let arm = 1;
   let time = 0;
   let frameTime = 1 / 60;
   let slow = 0;
   let fast = 0;
+
+  function setOverview(on) {
+    overview = Boolean(on);
+    cameraMode = overview ? 'overview' : 'chase';
+  }
+
+  function cycleCamera() {
+    const modes = ['chase', 'close', 'overview'];
+    cameraMode = modes[(modes.indexOf(cameraMode) + 1) % modes.length];
+    overview = cameraMode === 'overview';
+    return cameraMode;
+  }
+
+  function cycleTimeOfDay() {
+    timeMode = TIME_MODES[(TIME_MODES.indexOf(timeMode) + 1) % TIME_MODES.length];
+    const preset = applyLightingPreset(timeMode, { scene, hemi: hemiLight, sun: sunlight, bounce, sky });
+    nightFactor = preset.nightFactor;
+    return timeMode;
+  }
+
+  function screenToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    if (!raycaster.ray.intersectPlane(groundPlane, hitPoint)) return null;
+    return [hitPoint.x, hitPoint.z];
+  }
 
   function render(state, dt = 0) {
     const nextWidth = Math.max(1, container.clientWidth || window.innerWidth);
@@ -617,7 +768,6 @@ export function createChase(container, data) {
       width = nextWidth;
       height = nextHeight;
       camera.aspect = width / height;
-      camera.fov = camera.aspect < 0.76 ? 64 : 54;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
     }
@@ -636,33 +786,142 @@ export function createChase(container, data) {
     }
 
     time = Number.isFinite(state.elapsed) ? state.elapsed : time + step;
-    const [x, z] = state.position;
+
+    const desiredVehicle = state.vehicleId || 'compact';
+    if (activeRig.id !== desiredVehicle) {
+      activeRig.root.visible = false;
+      activeRig = getRig(desiredVehicle);
+      activeRig.root.visible = true;
+    }
+
+    const x = state.position[0] + (state.visualOffsetX || 0);
+    const z = state.position[1] + (state.visualOffsetZ || 0);
     const heading = state.heading || 0;
     const speed = state.speed || 0;
-    const snap = angle === undefined || Math.hypot(camera.position.x - x, camera.position.z - z) > 42;
+    const isDrone = Boolean(state.isDrone);
+    const altitude = state.altitude || 0;
+    const snap = angle === undefined || Math.hypot(camera.position.x - x, camera.position.z - z) > 85;
     const rotation = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
     const smoothing = snap ? 1 : 1 - Math.exp(-step * 9.5);
     angle = snap ? heading : angle + rotation(angle, heading) * smoothing;
-    root.position.set(x, 0.055, z);
-    root.rotation.y = -heading;
-    shell.position.y = Math.abs(speed) > 0.25 ? Math.sin(time * 28) * 0.011 : 0;
-    shell.rotation.z = mix(shell.rotation.z, clamp(rotation(lastHeading ?? heading, heading) * 1.5, -0.1, 0.1), smoothing);
-    lastHeading = heading;
-    for (const wheel of wheels) wheel.rotation.x -= speed * step / 0.46;
 
+    activeRig.root.position.set(x, 0.055, z);
+    activeRig.root.rotation.y = -heading;
+    const hoverBob = isDrone ? Math.sin(time * 4.5) * 0.28 : (Math.abs(speed) > 0.25 ? Math.sin(time * 28) * 0.011 : 0);
+    activeRig.shell.position.y = altitude + hoverBob;
+
+    const targetRoll = state.bank !== undefined ? state.bank : clamp(rotation(lastHeading ?? heading, heading) * 1.5, -0.14, 0.14);
+    const targetPitch = state.pitch !== undefined ? -state.pitch : 0;
+    activeRig.shell.rotation.z = mix(activeRig.shell.rotation.z, -targetRoll, smoothing);
+    activeRig.shell.rotation.x = mix(activeRig.shell.rotation.x, targetPitch, smoothing);
+
+    const shadowScale = isDrone ? Math.max(0.5, 1.0 - altitude * 0.018) : 1.0;
+    activeRig.groundShadow.scale.set(
+      (isDrone ? 2.1 : activeRig.id === 'suv' ? 1.98 : activeRig.id === 'sports' ? 1.88 : 1.7) * shadowScale,
+      (isDrone ? 2.1 : activeRig.id === 'suv' ? 3.62 : activeRig.id === 'sports' ? 3.45 : 3.23) * shadowScale,
+      1
+    );
+    if (activeRig.groundShadow.material) {
+      activeRig.groundShadow.material.opacity = isDrone ? Math.max(0.14, 0.34 - altitude * 0.008) : 0.38;
+    }
+
+    lastHeading = heading;
+    for (const wheel of activeRig.wheels) wheel.rotation.x -= speed * step / (activeRig.wheelRadius || 0.46);
+    for (const pivot of activeRig.frontPivots) pivot.rotation.y = -(state.steerAngle || 0);
+    for (const rotor of activeRig.rotors) {
+      rotor.rotation.y += step * (state.boosting ? 46 : 33) * (rotor.userData.spinDir || 1);
+    }
+    activeRig.setEffects({
+      brake: state.brakeAmount || 0,
+      boost: state.boosting ? 1 : 0,
+      reverse: Boolean(state.reversing),
+      night: nightFactor,
+      time,
+      speed,
+    });
+
+    // Living AI Helsinki traffic + flashing Police Interceptor
+    trafficPool.update(state.traffic || [], state.police || null, time);
+
+    if (state.event && state.event.seq !== lastEventSeq) {
+      lastEventSeq = state.event.seq;
+      const ex = state.event.x ?? x;
+      const ez = state.event.z ?? z;
+      const hex = new THREE.Color(getVehicle(desiredVehicle).glow).getHex();
+      if (state.event.type === 'reroute') {
+        effects.pulseRing({ x, y: altitude + 0.16, z, from: 1.5, to: 9.0, life: 0.5, hex });
+        effects.burst({ x, y: altitude + 0.5, z, count: 10, speed: 6, up: 2.5, hex, life: 0.4 });
+        cameraRig.kick(0.18);
+      } else if (state.event.type === 'impact') {
+        effects.burst({ x: ex, y: 0.9, z: ez, count: 20, speed: 9.5, up: 5.0, hex: 0xffc861, life: 0.42, size: 0.22 });
+        effects.pulseRing({ x: ex, y: 0.25, z: ez, from: 0.8, to: 6.2, life: 0.35, hex: 0xff704d });
+        cameraRig.kick(0.55);
+      } else if (state.event.type === 'waypoint') {
+        effects.pulseRing({ x: ex, y: 0.2, z: ez, from: 1.6, to: 12, life: 0.65, hex: 0xc89bff });
+        effects.burst({ x: ex, y: 0.8, z: ez, count: 16, speed: 7, up: 4.5, hex: 0xd9a8ff, life: 0.55 });
+        cameraRig.kick(0.24);
+      } else if (state.event.type === 'vehicle') {
+        effects.pulseRing({ x, y: altitude + 0.3, z, from: 1.0, to: 10, life: 0.55, hex });
+        effects.burst({ x, y: altitude + 0.8, z, count: 22, speed: 8.5, up: 4, hex, life: 0.5 });
+        cameraRig.kick(0.38);
+      } else if (state.event.type === 'boost') {
+        effects.pulseRing({ x, y: altitude + 0.18, z, from: 1.2, to: 6.5, life: 0.36, hex });
+        cameraRig.kick(0.3);
+      } else if (state.event.type === 'delivered') {
+        effects.pulseRing({ x: ex, y: 0.22, z: ez, from: 2.0, to: 18, life: 0.9, hex: 0xffda4b });
+        effects.confetti({ x: ex, y: 2.4, z: ez, count: 40 });
+        cameraRig.kick(0.5);
+      }
+    }
+
+    effects.updateDroneTelemetry({
+      active: isDrone, x, z, altitude: altitude + hoverBob, groundY: 0.08, time, boosting: state.boosting,
+    });
+    effects.emitVehicleTrails({
+      dt: step, x, z, heading, speed, altitude: altitude + hoverBob,
+      isDrone, boosting: state.boosting, drifting: state.drifting, brake: state.brakeAmount || 0,
+      wheelOffsets: activeRig.rearPositions, groundY: 0.07,
+      accentHex: new THREE.Color(getVehicle(desiredVehicle).glow).getHex(),
+    });
+    effects.update(step);
+
+    cameraRig.updateFov(camera, {
+      aspect: width / height, speed, boosting: state.boosting, isDrone, overview, cameraMode, step,
+    });
     const dx = Math.sin(angle);
     const dz = -Math.cos(angle);
-    const distance = 10.1 + Math.min(Math.abs(speed) * 0.083, 2.4);
-    const top = 4.40 + Math.min(0.65, Math.abs(speed) * 0.025);
-    desired.set(x - dx * distance, top, z - dz * distance);
-    const clearance = clearTrail(city.blocked, x, z, desired.x, desired.z, top);
-    arm = clearance < arm || snap ? clearance : mix(arm, clearance, smoothing * 0.6);
-    camera.position.set(x - dx * distance * arm, mix(2.35, top, arm), z - dz * distance * arm);
-    const lookAhead = mix(2.6, 14, arm);
-    focus.set(x + dx * lookAhead, mix(0.25, 1.15, arm), z + dz * lookAhead);
+    if (cameraMode === 'overview') {
+      desired.set(x - dx * 48, 86, z - dz * 48);
+      camera.position.lerp(desired, snap ? 1 : 1 - Math.exp(-step * 5.2));
+      focus.set(x + dx * 28, 0, z + dz * 28);
+    } else if (isDrone) {
+      const distance = (cameraMode === 'close' ? 11.5 : 16.5) + Math.min(Math.abs(speed) * 0.14, 5.5) + (state.boosting ? 2.5 : 0);
+      const top = altitude + (cameraMode === 'close' ? 5.2 : 9.8) + Math.min(3.5, Math.abs(speed) * 0.06);
+      desired.set(x - dx * distance, top, z - dz * distance);
+      camera.position.lerp(desired, snap ? 1 : 1 - Math.exp(-step * 7.5));
+      focus.set(x + dx * 22, Math.max(1, altitude - 2.4), z + dz * 22);
+    } else if (cameraMode === 'close') {
+      const distance = 6.9 + Math.min(Math.abs(speed) * 0.04, 1.5);
+      const top = 2.65;
+      desired.set(x - dx * distance, top, z - dz * distance);
+      const clearance = clearTrail(city.blocked, x, z, desired.x, desired.z, top);
+      arm = clearance < arm || snap ? clearance : mix(arm, clearance, smoothing * 0.6);
+      camera.position.set(x - dx * distance * arm, mix(1.9, top, arm), z - dz * distance * arm);
+      focus.set(x + dx * 16, 1.0, z + dz * 16);
+    } else {
+      const distance = 10.1 + Math.min(Math.abs(speed) * 0.088, 3.8) + (state.boosting ? 2.2 : 0);
+      const top = 4.40 + Math.min(0.95, Math.abs(speed) * 0.025);
+      desired.set(x - dx * distance, top, z - dz * distance);
+      const clearance = clearTrail(city.blocked, x, z, desired.x, desired.z, top);
+      arm = clearance < arm || snap ? clearance : mix(arm, clearance, smoothing * 0.6);
+      camera.position.set(x - dx * distance * arm, mix(2.35, top, arm), z - dz * distance * arm);
+      const lookAhead = mix(2.6, 14.5, arm);
+      focus.set(x + dx * lookAhead, mix(0.25, 1.15, arm), z + dz * lookAhead);
+    }
+    cameraRig.applyShake(camera, step, time);
     camera.lookAt(focus);
     sky.position.copy(camera.position);
-    updateRoute(state, time);
+    updateRoute({ ...state, position: [x, z] }, time);
     renderer.render(scene, camera);
   }
 
@@ -679,5 +938,5 @@ export function createChase(container, data) {
     renderer.dispose();
     canvas.remove();
   }
-  return { render, dispose };
+  return { render, dispose, setOverview, cycleCamera, cycleTimeOfDay, screenToWorld };
 }
